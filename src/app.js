@@ -2,14 +2,16 @@
  * Cada vista exporta { tab, titulo(app,p), atras?(app,p), html(app,p), act?, entrada?, montar? } y se registra en RUTAS. */
 import { crearAlmacen } from './lib/store.js';
 import * as F from './lib/fiscal.js';
-import { esc, ico } from './ui.js';
+import { esc, ico, iniciales } from './ui.js';
 import inicio from './views/inicio.js';
 import facturar, { facturarDesdeDespacho } from './views/facturar.js';
 import { emitidas, detalle } from './views/emitidas.js';
 import { notaCredito, notaDebito } from './views/notas.js';
 import libros from './views/libros.js';
 import catalogo from './views/catalogo.js';
-import perfil from './views/perfil.js';
+import perfil, { perfilEditar, perfilDomicilio, perfilSesiones, perfilBiometria, perfilNotificaciones, perfilEmpresas, perfilAutorizadas } from './views/perfil.js';
+import { ayuda, soporte, oficinas, privacidad } from './views/ayuda.js';
+import { crearCuenta } from './lib/cuenta.js';
 import rif from './views/rif.js';
 import cartelera from './views/cartelera.js';
 import servicios from './views/servicios.js';
@@ -28,7 +30,7 @@ import { crearCompras } from './lib/compras.js';
 const RUTAS = [
   [/^#\/inicio$/, inicio], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
   [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
-  [/^#\/perfil$/, perfil], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
+  [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
   [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
   [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
   [/^#\/recibidos$/, recibidos], [/^#\/recibido\/([^/]+)$/, recibidoDetalle],
@@ -41,8 +43,6 @@ const TABS = [
 const TAB_DE = { ninguna: null, inicio: 'inicio', cartelera: 'cartelera', facturar: 'facturar', perfil: 'perfil' };
 
 const $ = id => document.getElementById(id);
-/** Iniciales de la razón social o del nombre, sin «C.A.», «S.A.», «de»… */
-const iniciales = n => { const p = String(n ?? '').split(/[\s,]+/).filter(w => w && !/^(c\.?a\.?|s\.?a\.?|s\.?r\.?l\.?|de|del|la|el|los|las|y|e)$/i.test(w)); return (Array.from(p[0] ?? '?')[0] + (p[1] ? Array.from(p[1])[0] : '')).toUpperCase(); };
 // Funciones que cada módulo pone en `app` (ver docs/MODULOS.md).
 const store = crearAlmacen();
 let hojaActual = null, toastT = null;
@@ -140,8 +140,9 @@ app.despachos = crearDespachos(app);
 app.retenciones = crearRetenciones(app);
 app.compras = crearCompras(app);
 app.cartelera = crearCartelera(app);
+app.cuenta = crearCuenta(app);
 app.notificaciones = crearNotificaciones(app);
-app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cartelera, app.notificaciones];
+app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cartelera, app.notificaciones, app.cuenta];
 app.reiniciarTodo = ({ conDatos }) => { app.store.reiniciar({ conDatos }); app.modulos().forEach(m => m.reiniciar?.({ conDatos, modo: conDatos === true ? 'demo' : (conDatos || 'vacio') })); app.s = {}; };
 store.subscribe(() => { /* las vistas se repintan en cada acción */ });
 

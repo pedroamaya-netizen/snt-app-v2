@@ -10,16 +10,16 @@ export function crearNotificaciones(app, storage = globalThis.localStorage) {
   const api = {
     lista() {
       const out = [];
-      for (const e of app.cartelera?.obtener().porPagar ?? []) {
+      for (const e of app.cuenta?.pref('vencimientos') === false ? [] : (app.cartelera?.obtener().porPagar ?? [])) {
         if (e.estado === 'VENCIDA') out.push({ id: `venc-${e.id}`, tono: 'mal', icono: 'calendario', titulo: `${e.titulo} · ${cuando(e)}`, texto: 'Ponte al día cuanto antes para evitar sanciones.', ir: '#/cartelera' });
         else if (e.dias <= 15) out.push({ id: `prox-${e.id}`, tono: e.dias <= 7 ? 'aviso' : 'info', icono: 'calendario', titulo: `${e.titulo} ${cuando(e)}`, texto: `${e.detalle}. Fecha referencial.`, ir: '#/cartelera' });
       }
       const dp = app.despachos?.resumen?.().pendientes ?? 0;
-      if (dp) out.push({ id: `desp-${dp}`, tono: 'info', icono: 'camion', titulo: `${plural(dp, 'despacho por facturar', 'despachos por facturar')}`, texto: 'La factura debe emitirse en el período en que salió la mercancía.', ir: '#/despachos' });
+      if (dp && app.cuenta?.pref('despachos') !== false) out.push({ id: `desp-${dp}`, tono: 'info', icono: 'camion', titulo: `${plural(dp, 'despacho por facturar', 'despachos por facturar')}`, texto: 'La factura debe emitirse en el período en que salió la mercancía.', ir: '#/despachos' });
       const pf = app.store.docs.filter(d => d.tipo === 'PROFORMA' && d.estado !== 'CONVERTIDA').length;
-      if (pf) out.push({ id: `prof-${pf}`, tono: 'info', icono: 'nota', titulo: plural(pf, 'proforma por convertir', 'proformas por convertir'), texto: 'Conviértelas en factura cuando el cliente confirme.', ir: '#/facturar' });
+      if (pf && app.cuenta?.pref('documentos') !== false) out.push({ id: `prof-${pf}`, tono: 'info', icono: 'nota', titulo: plural(pf, 'proforma por convertir', 'proformas por convertir'), texto: 'Conviértelas en factura cuando el cliente confirme.', ir: '#/facturar' });
       const cp = app.compras?.resumen?.().sinRetencion ?? 0;
-      if (cp && app.retenciones?.puedeIva?.()) out.push({ id: `ret-${cp}`, tono: 'aviso', icono: 'rif', titulo: plural(cp, 'compra sin comprobante de retención', 'compras sin comprobante de retención'), texto: 'Como agente de retención, emite el comprobante.', ir: '#/recibidos' });
+      if (cp && app.cuenta?.pref('retenciones') !== false && app.retenciones?.puedeIva?.()) out.push({ id: `ret-${cp}`, tono: 'aviso', icono: 'rif', titulo: plural(cp, 'compra sin comprobante de retención', 'compras sin comprobante de retención'), texto: 'Como agente de retención, emite el comprobante.', ir: '#/recibidos' });
       return out.map(n => ({ ...n, leida: leidas.has(n.id) }));
     },
     noLeidas: () => api.lista().filter(n => !n.leida).length,

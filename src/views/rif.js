@@ -5,9 +5,10 @@ import * as F from '../lib/fiscal.js';
 const hoyIso = app => new Date(app.hoy().getTime() - 4 * 3600e3).toISOString().slice(0, 10);
 
 export default {
-  tab: 'servicios',
-  titulo: () => 'Tu RIF',
-  atras: () => '#/servicios',
+  tab: 'perfil',
+  titulo: () => 'Datos personales y RIF',
+  atras: () => '#/perfil',
+  atrasPrevia: true,
   html(app) {
     const p = app.store.perfil, rif = F.formatearRif(p.rif), term = F.terminalRif(p.rif), hoy = hoyIso(app);
     const prox = F.proximasObligaciones(hoy, term, 6);

@@ -19,6 +19,17 @@ const P = {
   libro: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   mas: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   atras: '<path d="M15 5l-7 7 7 7"/>',
+  candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  dispositivo: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  huella: '<path d="M12 10a2 2 0 0 0-2 2c0 1.020-.1 2.510-.260 4"/><path d="M14 13.120c0 2.380 0 6.380-1 8.880"/><path d="M17.290 21.020c.120-.6.430-2.300.5-3.020"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.800 16c.2-2 .131-5.354 0-6"/><path d="M5 19.500C5.500 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.650 22c.21-.66.45-1.320.57-2"/><path d="M9 6.800a6 6 0 0 1 9 5.200v2"/>',
+  ubicacion: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+  ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .9-1 1.700M12 17h.01"/>',
+  auricular: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h2.500v5H5a1 1 0 0 1-1-1zM20 14h-2.500v5H19a1 1 0 0 0 1-1z"/>',
+  salir: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
+  lapiz: '<path d="M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19zM14.500 6.500l3 3"/>',
+  telefono: '<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  ruta: '<path d="M21 3L3 10.500l7.500 2.500L13 21z"/>',
   escanear: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12h8"/>',
   campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
   cartelera: '<path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4M8 9h8M8 12h5"/>',
@@ -62,3 +73,6 @@ export const segmentoDocs = activo => `<div class="segmento seg-docs" role="grou
 
 /** «1 factura» / «3 facturas». */
 export const plural = (n, uno, otros) => `${n === 1 ? '1' : new Intl.NumberFormat('es-VE').format(n)} ${n === 1 ? uno : otros}`;
+
+/** Iniciales de la razón social o del nombre, sin «C.A.», «S.A.», «de»… */
+export const iniciales = n => { const p = String(n ?? '').split(/[\s,]+/).filter(w => w && !/^(c\.?a\.?|s\.?a\.?|s\.?r\.?l\.?|de|del|la|el|los|las|y|e)$/i.test(w)); return (Array.from(p[0] ?? '?')[0] + (p[1] ? Array.from(p[1])[0] : '')).toUpperCase(); };
