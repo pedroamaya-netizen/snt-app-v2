@@ -17,6 +17,7 @@ import cartelera from './views/cartelera.js';
 import servicios from './views/servicios.js';
 import notificaciones from './views/notificaciones.js';
 import { abrirEscaner } from './views/escaner.js';
+import { montarBarra } from './scrollbar.js';
 import { crearNotificaciones } from './lib/notificaciones.js';
 import { crearCartelera } from './lib/cartelera.js';
 import login from './views/login.js';
@@ -131,7 +132,10 @@ const entrada = ev => {
 tel.addEventListener('input', entrada);
 tel.addEventListener('change', entrada);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && hojaActual) app.cerrarHoja(); });
-window.addEventListener('hashchange', () => { if (actual !== location.hash) { anterior = actual; actual = location.hash; } if (hojaActual) app.cerrarHoja(); render(); $('vista').scrollTop = 0; });
+montarBarra($('vista'), $('telefono'));
+const marcarScroll = () => $('cab').classList.toggle('elevada', $('vista').scrollTop > 0);
+$('vista').addEventListener('scroll', marcarScroll, { passive: true });
+window.addEventListener('hashchange', () => { if (actual !== location.hash) { anterior = actual; actual = location.hash; } if (hojaActual) app.cerrarHoja(); render(); $('vista').scrollTop = 0; marcarScroll(); });
 // Módulos con su propio almacén local. Cada uno expone resumen() y reiniciar({conDatos}); «Reiniciar» de Perfil los recorre.
 app.iniciarSesion = usuario => { try { localStorage.setItem(SESION, '1'); localStorage.setItem(SESION + '.u', usuario); } catch { /* sin almacenamiento */ } app.s = {}; if (!location.hash || location.hash === '#/') location.hash = '#/inicio'; render(); };
 app.cerrarSesion = () => { try { localStorage.removeItem(SESION); } catch { /* sin almacenamiento */ } app.s = {}; render(); };

@@ -549,3 +549,22 @@ div.campo { margin-bottom: 14px; }
 .avatar-g { background: var(--azul-900); }
 .ic-grande svg { stroke-width: 1.6; }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; height: 18px; width: 18px; margin-left: 6px; cursor: pointer; background: center / 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6785' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+
+/* ---- Sin barra de desplazamiento visible (como en el teléfono) y línea bajo la cabecera solo al desplazarse ---- */
+.vista, .hoja, .hoja .cuerpo, .tabla-scroll { scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: none; }
+.vista::-webkit-scrollbar, .hoja::-webkit-scrollbar, .hoja .cuerpo::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.cab { transition: background-color .2s ease, box-shadow .2s ease; }
+.cab.elevada { background: rgba(255, 255, 255, .85); box-shadow: 0 1px 0 rgba(26, 31, 83, .08); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+@media (prefers-reduced-motion: reduce) { .cab { transition: none; } }
+
+/* ---- Barra de desplazamiento superpuesta (solo escritorio): 8 px al mover, 12 px con el cursor encima, se desvanece a los 600 ms ---- */
+.sb { position: absolute; right: 2px; width: 12px; z-index: 6; opacity: 0; transition: opacity .3s ease; touch-action: none; }
+.sb[hidden] { display: none; }
+.sb.visible { opacity: 1; transition-duration: .08s; }
+.sb-riel { position: absolute; inset: 0; border-radius: 8px; border: 1px solid transparent; background: transparent; transition: background-color .2s ease, border-color .2s ease; }
+.sb.hover .sb-riel { background: rgba(20, 33, 61, .03); border-color: rgba(20, 33, 61, .10); }
+.sb-pulgar { position: absolute; top: 0; right: 0; width: 8px; border-radius: 8px; background: rgba(20, 33, 61, .10); transition: width .2s ease, background-color .2s ease; }
+.sb.hover .sb-pulgar { width: 12px; background: rgba(20, 33, 61, .50); }
+.sb.arrastrando .sb-pulgar { background: rgba(20, 33, 61, .60); }
+@media (prefers-reduced-motion: reduce) { .sb, .sb-riel, .sb-pulgar { transition: none; } }
+@media print { .sb { display: none; } }
