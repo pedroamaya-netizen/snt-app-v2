@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>SeniatApp · prueba de diseño</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Georama:wght@300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div class="escena">
+    <div class="telefono" id="telefono">
+      <header class="cab" id="cab"></header>
+      <main class="vista" id="vista" tabindex="-1"></main>
+      <nav class="tabbar" id="tabbar" aria-label="Navegación principal"></nav>
+      <div class="velo" id="velo" hidden></div>
+      <div class="hoja" id="hoja" role="dialog" aria-modal="true" hidden></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

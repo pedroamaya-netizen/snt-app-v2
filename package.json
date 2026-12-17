@@ -1,0 +1,13 @@
+{
+  "name": "snt-app-prueba",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SeniatApp: prototipo móvil de facturación electrónica con las reglas fiscales de snt-web",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/",
+    "bcv": "node scripts/generar-bcv.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

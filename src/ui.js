@@ -1,0 +1,51 @@
+/* Utilidades de interfaz: escape, formatos, íconos y mini-render. */
+import * as F from './lib/fiscal.js';
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const bs = n => `Bs. ${F.fmt(n)}`;
+export const bsNeg = n => (n < 0 ? `<span class="neg">− Bs. ${F.fmt(Math.abs(n))}</span>` : `Bs. ${F.fmt(n)}`);
+export const fechaCorta = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso)); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+export const hora = iso => { const m = /T(\d{2}):(\d{2}):?(\d{2})?/.exec(String(iso)); if (!m) return ''; const h = Number(m[1]); return `${String((h + 11) % 12 + 1).padStart(2, '0')}:${m[2]}:${m[3] ?? '00'} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
+export const periodoDe = iso => String(iso).slice(0, 7);
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const nombrePeriodo = p => { const [y, m] = p.split('-').map(Number); return `${MESES[m - 1][0].toUpperCase()}${MESES[m - 1].slice(1)} ${y}`; };
+export const sumaMes = (p, d) => { const [y, m] = p.split('-').map(Number); const f = new Date(Date.UTC(y, m - 1 + d, 1)); return `${f.getUTCFullYear()}-${String(f.getUTCMonth() + 1).padStart(2, '0')}`; };
+
+const P = {
+  inicio: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  factura: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5M12 9v0"/>',
+  nueva: '<path d="M6 3h9l4 4v14H6z"/><path d="M12.5 11v6M9.5 14h6"/>',
+  lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  libro: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  mas: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  atras: '<path d="M15 5l-7 7 7 7"/>',
+  der: '<path d="M9 5l7 7-7 7"/>',
+  abajo: '<path d="M5 9l7 7 7-7"/>',
+  cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  basura: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  regalo: '<path d="M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9S9 9 8.5 7A2 2 0 0 1 12 6a2 2 0 0 1 3.5 1C15 9 12 9 12 9z"/>',
+  copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  check: '<path d="M5 13l4 4L19 7"/>',
+  catalogo: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  rif: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-2 1.7-3 3-3s2.5 1 3 3M14 10h4M14 14h3"/>',
+  nota: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 14h6"/>',
+  imprimir: '<path d="M7 9V3h10v6M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2"/><rect x="7" y="14" width="10" height="7"/>',
+  compartir: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>',
+  calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  reporte: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+  reiniciar: '<path d="M4 4v6h6M20 20v-6h-6"/><path d="M20 10A8 8 0 0 0 6 6L4 10M4 14a8 8 0 0 0 14 4l2-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+};
+export const ico = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[n] ?? ''}</svg>`;
+
+export const BADGES = {
+  FACTURA: '<span class="badge fac">Factura</span>', NOTA_CREDITO: '<span class="badge nc">Nota de crédito</span>',
+  NOTA_DEBITO: '<span class="badge nd">Nota de débito</span>', PROFORMA: '<span class="badge prf">Proforma</span>',
+};
+export const estadoBadge = d => (d.estado === 'ANULADO' ? '<span class="badge anulado">Anulada</span>' : d.estado === 'CONVERTIDA' ? '<span class="badge prf">Convertida</span>' : '');
+export const TITULO_DOC = { FACTURA: 'Factura', NOTA_CREDITO: 'Nota de crédito', NOTA_DEBITO: 'Nota de débito', PROFORMA: 'Proforma' };
+
+/** Texto de alícuota para pantalla: sin «31 %» ni marcas (R)/(A). */
+export const alic = a => F.etiquetaAlicuota(a);
