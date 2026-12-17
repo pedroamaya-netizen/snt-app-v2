@@ -80,7 +80,8 @@ function seguimiento(app, d) {
 export const despachoDetalle = {
   tab: 'despachos',
   atrasPrevia: true,
-  titulo: (app, [id]) => { const d = app.despachos.obtener(id); return d ? `${TIPOS[d.tipo].label} Nº ${d.numero}` : 'Despacho'; },
+  titulo: (app, [id]) => { const d = app.despachos.obtener(id); return d ? TIPOS[d.tipo].label : 'Despacho'; },
+  subtitulo: (app, [id]) => { const d = app.despachos.obtener(id); return d ? `Nº ${d.numero}` : ''; },
   atras: () => '#/despachos',
   html(app, [id]) {
     const d = app.despachos.obtener(id);

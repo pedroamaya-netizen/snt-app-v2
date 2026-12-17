@@ -77,7 +77,8 @@ function lineaTiempo(app, d) {
 export const detalle = {
   tab: 'facturar',
   atrasPrevia: true,
-  titulo: (app, [id]) => { const d = app.store.doc(id); return d ? `${TITULO_DOC[d.tipo]} ${d.numero}` : 'Documento'; },
+  titulo: (app, [id]) => { const d = app.store.doc(id); return d ? TITULO_DOC[d.tipo] : 'Documento'; },
+  subtitulo: (app, [id]) => { const d = app.store.doc(id); return d ? `Nº ${d.numero}` : ''; },
   atras: () => '#/facturar',
   html(app, [id]) {
     const d = app.store.doc(id);

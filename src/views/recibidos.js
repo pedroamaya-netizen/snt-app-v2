@@ -80,7 +80,8 @@ function bloqueRetencion(app, d) {
 export const recibidoDetalle = {
   tab: 'facturar',
   atrasPrevia: true,
-  titulo: (app, [id]) => { const d = app.compras.obtener(id); return d ? `${TIPO_NOMBRE[d.tipo]} ${d.numero}` : 'Documento recibido'; },
+  titulo: (app, [id]) => { const d = app.compras.obtener(id); return d ? TIPO_NOMBRE[d.tipo] : 'Documento recibido'; },
+  subtitulo: (app, [id]) => { const d = app.compras.obtener(id); return d ? `Nº ${d.numero}` : ''; },
   atras: () => '#/recibidos',
   html(app, [id]) {
     const d = app.compras.obtener(id);

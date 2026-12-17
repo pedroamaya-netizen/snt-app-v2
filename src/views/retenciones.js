@@ -382,7 +382,8 @@ const pickEntrada = {
 export const retencionDetalle = {
   tab: 'servicios',
   atrasPrevia: true,
-  titulo: (app, [id]) => { const d = app.retenciones.obtener(id); return d ? `Retención Nº ${d.numero}` : 'Comprobante'; },
+  titulo: (app, [id]) => (app.retenciones.obtener(id) ? 'Retención' : 'Comprobante'),
+  subtitulo: (app, [id]) => { const d = app.retenciones.obtener(id); return d ? `Nº ${d.numero}` : ''; },
   atras: () => '#/retenciones',
   html(app, [id]) {
     const d = app.retenciones.obtener(id);

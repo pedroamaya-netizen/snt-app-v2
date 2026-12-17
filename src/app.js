@@ -1,5 +1,5 @@
 /* Shell móvil de SeniatApp: marco de teléfono, cabecera, barra de pestañas, navegación por hash, hojas inferiores y avisos.
- * Cada vista exporta { tab, titulo(app,p), atras?(app,p), html(app,p), act?, entrada?, montar? } y se registra en RUTAS. */
+ * Cada vista exporta { tab, titulo(app,p), subtitulo?(app,p), atras?(app,p), html(app,p), act?, entrada?, montar? } y se registra en RUTAS. */
 import { crearAlmacen } from './lib/store.js';
 import * as F from './lib/fiscal.js';
 import { esc, ico, iniciales } from './ui.js';
@@ -97,7 +97,7 @@ function render() {
     + `<div class="cab-acc"><button type="button" class="cab-btn" data-act-global="escanear" aria-label="Escanear código QR">${ico('escanear', 'width="22" height="22"')}</button>
       <button type="button" class="cab-btn" data-ir="#/notificaciones" aria-label="Notificaciones${nn ? `: ${nn} sin leer` : ''}">${ico('campana', 'width="22" height="22"')}${nn ? `<span class="cab-punto">${nn > 9 ? '9+' : nn}</span>` : ''}</button>
       <button type="button" class="cab-btn avatar" data-ir="#/perfil" aria-label="Perfil de ${esc(store.perfil.nombre)}">${esc(iniciales(store.perfil.nombre))}</button></div>`;
-  conservarFoco(() => { $('vista').innerHTML = (vista.sinTitulo ? '' : `<h1 class="pag">${esc(vista.titulo(app, p))}</h1>`) + vista.html(app, p); }, $('vista'));
+  conservarFoco(() => { $('vista').innerHTML = (vista.sinTitulo ? '' : `<h1 class="pag">${esc(vista.titulo(app, p))}</h1>${vista.subtitulo?.(app, p) ? `<p class="pag-nro">${esc(vista.subtitulo(app, p))}</p>` : ''}`) + vista.html(app, p); }, $('vista'));
   $('tabbar').innerHTML = TABS.map(([k, t, i, h]) => `<button type="button" class="tab" data-ir="${h}" ${(vista.tab in TAB_DE ? TAB_DE[vista.tab] : 'servicios') === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${t}</span></button>`).join('');
   vista.montar?.(app, p);
 }

@@ -620,3 +620,13 @@ textarea.malo { border-color: var(--error); background: var(--error-bg); }
 .tabla-x .d + .d { padding-left: 12px; }
 /* La etiqueta de una fila con texto libre («Razón social») va en una sola línea; el valor es el que se ajusta */
 .fila:has(> .v.txt) > span.k { white-space: nowrap; max-width: none; }
+
+/* ---- Detalle de documento: título corto y, debajo, el número en una línea propia (como «Servicios» y «Facturación electrónica») ---- */
+.pag-nro { margin: -10px 0 16px; font-size: 17px; font-weight: 600; letter-spacing: -.2px; color: var(--azul-900); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ---- Selectores: flecha propia, a 12 px del borde (la nativa quedaba pegada) y texto sin recortar ---- */
+select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-left: 14px; padding-right: 36px; text-overflow: ellipsis; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6785' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+.moneda select:not([multiple]) { padding: 4px 32px 4px 12px; background-position: right 10px center; background-size: 14px; }
+/* Fecha + período: el selector necesita más ancho para «Septiembre 2026» */
+.dos:has(> .campo select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
