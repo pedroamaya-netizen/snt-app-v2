@@ -28,7 +28,7 @@
 .dp-grupo { background: var(--gris-50); border-radius: 22px; padding: 18px 16px 8px; margin: 0 0 14px; }
 .dp-grupo > .dp-h { margin: 0 0 6px; font-size: 19px; font-weight: 600; letter-spacing: -.3px; color: var(--azul-900); }
 .dp-sub { margin: 0 0 12px; }
-.dp-grupo .campo input, .dp-grupo .campo select, .dp-grupo .campo textarea { background: #fff; }
+.dp-grupo .campo input, .dp-grupo .campo select, .dp-grupo .campo textarea { background-color: #fff; }
 .dp-grupo .linea-item { background: #fff; }
 .dp-opc { font-style: normal; font-weight: 500; font-size: 12px; color: var(--gris-400); margin-left: 4px; }
 .dp-mini { min-height: 44px; padding: 0 18px; font-size: 14px; width: auto; }
@@ -84,8 +84,8 @@
 .dp-consulta.no { background: var(--aviso-bg); color: var(--aviso); }
 .dp-licencia { margin: -4px 0 14px; padding: 10px 14px; border-radius: 14px; background: var(--azul-50); color: var(--azul-900); font-size: 13.5px; }
 .dp-grupo .err, .dp-linea .err { overflow-wrap: anywhere; margin: -8px 0 12px; }
-input.malo, select.malo, textarea.malo { border-color: var(--error); background: var(--error-bg); }
-.dp-grupo .campo input.malo, .dp-grupo .campo select.malo, .dp-grupo .campo textarea.malo { background: var(--error-bg); }
+input.malo, select.malo, textarea.malo { border-color: var(--error); background-color: var(--error-bg); }
+.dp-grupo .campo input.malo, .dp-grupo .campo select.malo, .dp-grupo .campo textarea.malo { background-color: var(--error-bg); }
 .dp-linea { overflow-wrap: anywhere; }
 .dp-linea .quitar { width: 44px; height: 44px; top: 6px; right: 6px; }
 .dp-linea .quitar[disabled] { opacity: .35; }

@@ -14,7 +14,7 @@ input[type=date]:focus { background: #fff; border-color: var(--azul-600); box-sh
 input[type=date].malo { border-color: var(--error); background: var(--error-bg); }
 .dos > *, .tres > * { min-width: 0; }
 input, select, textarea { min-width: 0; max-width: 100%; }
-.rif-in { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.rif-in { display: grid; grid-template-columns: 96px minmax(0, 1fr) 52px; gap: 10px; }
 .num-in { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Barra de progreso por pasos */

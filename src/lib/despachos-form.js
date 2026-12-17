@@ -61,7 +61,7 @@ export function partirRif(rif, tipos = TIPOS_DOC) {
 export function estadoInicial({ tipo = 'GUIA_DESPACHO', facturaId = null, domicilio = '' } = {}) {
   return {
     paso: 0, tipo, facturaId, busq: '', motivo: 'VENTA', motivoDetalle: '', conPrecios: false,
-    domicilio, destTipo: 'J', destNum: '', destNombre: '', direccion: '',
+    domicilio, destTipo: 'V', destNum: '', destNombre: '', direccion: '',
     veh: { tipoVehiculo: '', marca: '', modelo: '', placa: '', numeroTransporte: '' },
     cond: { tipo: 'V', num: '', nombre: '', contacto: '' },
     entregas: {}, libres: [filaVacia()], consulta: {}, intento: {}, tocado: {}, confirmado: false, emitiendo: false,

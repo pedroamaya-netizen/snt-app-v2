@@ -21,3 +21,15 @@ export function abrirEscaner(app) {
     },
   });
 }
+
+/** Lector QR para llenar un campo de RIF o cédula. Demostración: sin cámara, «simula» la lectura de un código. */
+export function escanearCampo(app, { tipo = 'rif', alLeer }) {
+  const demo = tipo === 'cedula' ? 'V-12345678' : 'J-40123456-7';
+  app.hoja({
+    titulo: tipo === 'cedula' ? 'Escanear cédula' : 'Escanear código QR',
+    html: () => `<div class="visor" aria-hidden="true"><i></i><i></i><i></i><i></i><span>Apunta al código QR</span></div>
+      <p class="sub" style="margin:12px 0">${tipo === 'cedula' ? 'Lee el QR de la persona para completar su cédula.' : 'Lee el QR del contribuyente para completar su RIF o cédula.'} <b>Demostración:</b> esta versión no usa la cámara; simula una lectura.</p>
+      <div class="acciones"><button type="button" class="btn sec2" data-act="leer">${ico('escanear')} Simular lectura (${esc(demo)})</button></div>`,
+    act: { leer: a => { a.cerrarHoja(); alLeer(demo); a.toast('Código QR leído'); } },
+  });
+}

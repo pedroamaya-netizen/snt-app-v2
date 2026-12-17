@@ -1,6 +1,8 @@
 /* Comprobantes de retención (IVA e ISLR): lista, flujo de emisión en 4 pasos y comprobante imprimible.
  * Reglas y cálculo: src/lib/retenciones.js. Estado de la pantalla: app.s.ret = { q, filtro, lim, nuevo (borrador), pick (hoja del libro) }. */
 import { esc, ico, bsNeg, fechaCorta, nombrePeriodo } from '../ui.js';
+import { escanearCampo } from './escaner.js';
+import { partirRif } from '../lib/directorio.js';
 import * as F from '../lib/fiscal.js';
 import * as R from '../lib/retenciones.js';
 import { lineasRetencionIva, lineasRetencionIslr } from '../lib/compras.js';
@@ -141,8 +143,7 @@ function documentoHtml(app, doc, preview = false) {
 }
 
 /* ================= Flujo de emisión ================= */
-const progreso = d => `<div class="dp-prog" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${d.paso + 1}" aria-valuetext="Paso ${d.paso + 1} de 4: ${PASOS[d.paso]}">${[0, 1, 2, 3].map(i => `<i class="${i <= d.paso ? 'on' : ''}"></i>`).join('')}</div>
-  <p class="dp-paso">Nuevo comprobante · Paso ${d.paso + 1} de 4</p><h1 class="pag">${esc(PASOS[d.paso])}</h1>`;
+const progreso = d => `<h1 class="paso-h">${esc(PASOS[d.paso])}</h1>`;
 const mal = (E, k) => (E[k] ? ' malo" aria-invalid="true' : '');
 const errHtml = (E, k) => (E[k] ? `<div class="err">${esc(E[k])}</div>` : '');
 const campoTxt = (E, { f, k, e = k, label, value, ayuda = '', attrs = '', tipo = 'text', cls = '' }) => `<label class="campo"><span>${label}</span>
@@ -170,7 +171,7 @@ function paso1(app, d, E) {
   return `<div class="card"><h2>${iva ? 'Sujeto retenido (proveedor)' : 'Beneficiario (retenido)'}</h2>
       <div class="campo"><span class="etq">RIF o cédula</span>
         <div class="rif-in"><select aria-label="Letra del RIF" data-f="rifTipo" data-in="campo" data-k="rifTipo">${R.RIF_LETRAS.map(l => `<option value="${l}" ${s.rifTipo === l ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          <input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="301234567" aria-label="Número del RIF" class="${mal(E, 'rif').trim()}" data-f="rifNum" data-in="campo" data-k="rifNum" value="${esc(s.rifNum)}"></div>
+          <input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="301234567" aria-label="Número del RIF" class="${mal(E, 'rif').trim()}" data-f="rifNum" data-in="campo" data-k="rifNum" value="${esc(s.rifNum)}"><button type="button" class="btn-qr" data-act="qr-sujeto" aria-label="Escanear el código QR del sujeto retenido">${ico('escanear', 'width="22" height="22"')}</button></div>
         ${errHtml(E, 'rif')}<div class="ayuda">V persona natural venezolana · E extranjera · J jurídica · G gobierno · P pasaporte.${rif ? ` Se registrará como <b class="rif">${esc(rif)}</b>.` : ''}</div></div>
       ${campoTxt(E, { f: 'sNombre', k: 'sNombre', e: 'nombre', label: 'Nombre o razón social', value: s.nombre, attrs: 'maxlength="120" autocomplete="organization"' })}
       ${iva ? '' : `<label class="campo"><span>Tipo de persona</span><select data-f="persona" data-in="campo" data-k="persona">${R.PERSONAS.map(([v, t]) => `<option value="${v}" ${s.persona === v ? 'selected' : ''}>${v} · ${t}</option>`).join('')}</select>
@@ -237,7 +238,7 @@ function vistaPrevia(app, d) {
 function paso3(app, d) {
   return `<div class="aviso warn"><b>Revisa antes de emitir.</b> Una vez emitido, el comprobante no se modifica.</div>
     ${plazoAviso(d)}${documentoHtml(app, vistaPrevia(app, d), true)}
-    <label class="interruptor card"><span>Confirmo que los datos del comprobante son correctos</span><input type="checkbox" data-in="confirmo" ${d.confirmo ? 'checked' : ''}></label>`;
+    <label class="casilla card"><input type="checkbox" data-in="confirmo" ${d.confirmo ? 'checked' : ''}><span>Confirmo que los datos del comprobante son correctos</span></label>`;
 }
 function emitir(app, d) {
   try {
@@ -253,6 +254,7 @@ const irArriba = () => globalThis.document?.getElementById('vista')?.scrollTo?.(
 export const retencionNueva = {
   tab: 'servicios',
   sinTitulo: true,
+  paso(app) { const p = est(app).nuevo?.paso ?? 0; return { eyebrow: `Paso ${p + 1} de 4`, titulo: 'Nuevo comprobante', n: p + 1, total: 4, atras: p > 0 ? 'atras' : '#/retenciones' }; },
   titulo: () => 'Nuevo comprobante',
   atras: () => '#/retenciones',
   html(app) {
@@ -263,7 +265,7 @@ export const retencionNueva = {
     const bloq = d.paso === 0 && bloqueado(app, d), sinConfirmar = d.paso === 3 && !d.confirmo;
     return `${progreso(d)}${cuerpo}
       <div class="cta dp-cta"><div class="dp-falta ${bloq || sinConfirmar || d.intento && Object.keys(E).length ? '' : 'ok'}" role="status">${bloq ? 'Con tu perfil actual no puedes emitir este tipo de comprobante.' : sinConfirmar ? 'Marca la confirmación para poder emitir.' : d.intento && Object.keys(E).length ? 'Revisa los campos marcados en rojo.' : d.paso < 3 ? 'Todo listo para continuar.' : 'Todo listo para emitir.'}</div>
-        <div class="dp-cta-fila">${d.paso > 0 ? `<button type="button" class="btn linea atras-ic" data-act="atras" aria-label="Volver al paso anterior">${ico('atras')}</button>` : ''}<button type="button" class="btn" data-act="sig" ${bloq || sinConfirmar ? 'disabled' : ''}>${d.paso === 3 ? 'Emitir comprobante' : 'Continuar'}</button></div></div>`;
+        <div class="dp-cta-fila"><button type="button" class="btn" data-act="sig" ${bloq || sinConfirmar ? 'disabled' : ''}>${d.paso === 3 ? 'Emitir comprobante' : 'Continuar'}</button></div></div>`;
   },
   montar(app) {
     const d = nuevo(app);
@@ -295,6 +297,7 @@ export const retencionNueva = {
     confirmo(app, el) { nuevo(app).confirmo = el.checked; app.render(); },
   },
   act: {
+    'qr-sujeto': app => escanearCampo(app, { tipo: 'rif', alLeer: rif => { const d = nuevo(app), [t, n] = partirRif(rif); d.sujeto.rifTipo = R.RIF_LETRAS.includes(t) ? t : 'J'; d.sujeto.rifNum = n.slice(0, 10); app.render(); } }),
     tipo(app, el) {
       const d = nuevo(app), tipo = el.dataset.v === 'ISLR' ? 'ISLR' : 'IVA';
       if (d.tipo !== tipo) { const b = R.borradorVacio(tipo, hoyIso(app), app.store.perfil); est(app).nuevo = { ...b, fecha: d.fecha, periodo: d.periodo, periodoManual: d.periodoManual, agDom: d.agDom, sujeto: { ...d.sujeto, persona: tipo === 'IVA' ? 'PJD' : d.sujeto.persona } }; }

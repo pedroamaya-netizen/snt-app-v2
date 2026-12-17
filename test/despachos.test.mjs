@@ -256,7 +256,7 @@ test('pantallas: lista, detalle y los 5 pasos del formulario se pintan completos
     app.s.dpn ??= FM.estadoInicial({ domicilio: app.store.perfil.domicilio });
     Object.assign(st(), { paso, destNum: '304567891', destNombre: 'Cliente', direccion: 'Calle 1', libres: [{ ...FM.filaVacia(), descripcion: 'Silla', cant: '2', precio: '10', pesoU: '3' }] });
     const h = sinBasura(vNuevo.html(app));
-    assert.match(h, new RegExp(`Paso ${paso + 1} de 5`)); assert.match(h, /role="progressbar"/);
+    const cab = vNuevo.paso(app); assert.equal(cab.eyebrow, `Paso ${paso + 1} de 5`); assert.equal(cab.n, paso + 1); assert.equal(cab.total, 5); assert.match(h, /class="paso-h"/);
   }
   assert.match(vNuevo.html(app), /Firmar y emitir/);
 });

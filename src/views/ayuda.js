@@ -116,3 +116,26 @@ export const privacidad = {
   },
   act: { abrir: (app, el) => { const s = (app.s.priv ??= { abierta: 0 }), i = Number(el.dataset.i); s.abierta = s.abierta === i ? -1 : i; app.render(); } },
 };
+
+/* ---------- Reportar un problema (/reportar) ---------- */
+const MOTIVOS = ['La app se cierra o no responde', 'Un dato o un monto es incorrecto', 'No puedo iniciar sesión', 'Un documento no se genera o no se firma', 'Una sugerencia o mejora', 'Otro motivo'];
+const rep = app => (app.s.rep ??= { motivo: '', texto: '' });
+const listo = s => !!s.motivo && s.texto.trim().length >= 10;
+export const reportar = {
+  tab: 'perfil',
+  titulo: () => 'Reportar un problema',
+  atras: () => '#/perfil',
+  html(app) {
+    const s = rep(app);
+    return `<p class="sub" style="margin:0 0 14px">Cuéntanos qué pasó y lo revisamos.</p>
+      <label class="campo"><span>Motivo</span><select data-in="motivo"><option value="" ${s.motivo ? '' : 'selected'}>Selecciona</option>${MOTIVOS.map(m => `<option ${s.motivo === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+      <label class="campo"><span>Descripción</span><textarea rows="6" maxlength="300" data-f="rt" data-in="texto" placeholder="Describe lo que ocurre">${esc(s.texto)}</textarea></label>
+      <div class="rep-cuenta"><span class="ayuda" id="rep-ayuda">Cuéntanos con al menos 10 caracteres.</span><span class="num" id="rep-n">${s.texto.length}/300</span></div>
+      <div class="acciones" style="margin-top:14px"><button type="button" class="btn" data-act="enviar" ${listo(s) ? '' : 'disabled'}>Enviar</button></div>`;
+  },
+  entrada: {
+    motivo: (app, el) => { rep(app).motivo = el.value; const b = document.querySelector('[data-act="enviar"]'); if (b) b.disabled = !listo(rep(app)); },
+    texto: (app, el) => { const s = rep(app); s.texto = el.value; const n = document.getElementById('rep-n'); if (n) n.textContent = `${s.texto.length}/300`; const b = document.querySelector('[data-act="enviar"]'); if (b) b.disabled = !listo(s); },
+  },
+  act: { enviar: app => { const s = rep(app); if (!listo(s)) return; app.cuenta.enviarReporte(s.motivo, s.texto.trim()); app.s.rep = null; app.ir('#/perfil'); app.toast('Reporte enviado. Gracias por avisarnos'); } },
+};

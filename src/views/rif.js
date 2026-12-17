@@ -1,11 +1,10 @@
 /* Datos personales y RIF: credencial del RIF (como la de la app oficial), copiar (Copiar → Copiado ✓), compartir e imprimir el comprobante, y Actualizar RIF (3 pasos). */
 import { esc, ico, fechaCorta } from '../ui.js';
 import * as F from '../lib/fiscal.js';
+import { marcasS } from '../marca.js';
 
 const hoyIso = app => new Date(app.hoy().getTime() - 4 * 3600e3).toISOString().slice(0, 10);
 
-/* Trazo de la «S» triple del logo SENIAT (lienzo de 616×460), usada en la credencial. */
-const S_MARCA = 'M159.72 33.88 L387.2 0 C290.4 60.5 205.7 121 229.9 174.24 C249.26 217.8 338.8 229.9 333.96 302.5 C329.12 363 271.04 406.56 227.48 430.76 L0 459.8 C72.6 399.3 150.04 338.8 145.2 285.56 C140.36 237.16 48.4 222.64 53.24 150.04 C58.08 91.96 111.32 58.08 159.72 33.88 Z';
 
 export default {
   tab: 'perfil',
@@ -19,7 +18,7 @@ export default {
         <button type="button" class="btn" data-act="actualizar">${ico('lapiz')} Actualizar RIF</button>
         <button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button></div>
       <div class="rif-card" id="papel">
-        <svg class="rif-card__marks" viewBox="0 0 616 460" width="330" aria-hidden="true">${[['#2C3679', 0], ['#3A4590', 114], ['#4E5BA3', 229]].map(([c, x]) => `<path fill="${c}" transform="translate(${x} 0)" d="${S_MARCA}"/>`).join('')}</svg>
+        ${marcasS('rif-card__marks')}
         <div class="rif-card__body">
           <div class="rif-card__eyebrow">Registro de Información Fiscal</div>
           <div class="rif-card__rif">${esc(impreso)}</div>
@@ -66,19 +65,19 @@ const errorDomicilio = (nuevo, actual) => {
   if (n.toLowerCase() === norm(actual).toLowerCase()) return 'Escribe un domicilio distinto al actual.';
   return '';
 };
-const progreso = st => `<div class="dp-prog" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${st.paso}" aria-valuetext="Paso ${st.paso} de 3: ${PASOS[st.paso - 1]}">${PASOS.map((_, i) => `<i class="${i < st.paso ? 'on' : ''}"></i>`).join('')}</div>
-  <p class="dp-paso">Actualizar RIF · Paso ${st.paso} de 3</p><h1 class="pag">${PASOS[st.paso - 1]}</h1>`;
-const cta = (boton, atras = true) => `<div class="cta dp-cta"><div class="dp-cta-fila">${atras ? `<button type="button" class="btn linea atras-ic" data-act="atras-paso" aria-label="Volver al paso anterior">${ico('atras')}</button>` : ''}${boton}</div></div>`;
+const progreso = st => `<h1 class="paso-h">${PASOS[st.paso - 1]}</h1>`;
+const cta = (boton, atras = false) => `<div class="cta dp-cta"><div class="dp-cta-fila">${atras ? `<button type="button" class="btn linea atras-ic" data-act="atras-paso" aria-label="Volver al paso anterior">${ico('atras')}</button>` : ''}${boton}</div></div>`;
 const dato = (et, v) => `<div class="rif-fila"><span>${et}</span><b>${esc(v)}</b></div>`;
 
 export const rifActualizar = {
   tab: 'perfil', sinTitulo: true,
+  paso(app) { const st = estado(app); return st.listo ? { eyebrow: 'Listo', titulo: 'Actualizar RIF', n: 3, total: 3, atras: '#/rif' } : { eyebrow: `Paso ${st.paso} de 3`, titulo: 'Actualizar RIF', n: st.paso, total: 3, atras: st.paso === 1 ? '#/rif' : 'atras-paso' }; },
   titulo: () => 'Actualizar RIF',
   atras: () => '#/rif',
   html(app) {
     const st = estado(app), p = app.store.perfil, juridica = /^[JG]/i.test(p.rif ?? '');
     if (st.listo) return `<div class="card rif-listo"><span class="rif-listo__ic">${ico('check')}</span>
-        <h1 class="pag">Domicilio fiscal actualizado</h1>
+        <h1 class="paso-h">Domicilio fiscal actualizado</h1>
         <p class="sub">El cambio quedó registrado de inmediato en tu RIF. No queda como solicitud pendiente.</p>
         <div class="rif-cambio"><span>Antes</span><b>${esc(st.listo.anterior)}</b></div>
         <div class="rif-cambio nuevo"><span>Ahora</span><b>${esc(st.listo.nuevo)}</b></div></div>

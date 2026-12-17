@@ -6,6 +6,8 @@ import * as F from '../lib/fiscal.js';
 import { CURRENCY_OPTIONS, rateBadge, priceFromForeign, repriceItems, isForeign, rateOf } from '../lib/bcv.js';
 import { TIPOS_RIF, rifPartes, consultarRif, partirRif } from '../lib/directorio.js';
 import { firma, PIN_DEMO } from '../lib/firma.js';
+import { confirmarConRostro } from './rostro.js';
+import { escanearCampo } from './escaner.js';
 import { DPC_ETQ } from '../lib/despacho-core.js';
 const etiquetaDp = d => d.tipoEtiqueta ?? DPC_ETQ[d.tipo] ?? 'Despacho';
 
@@ -37,8 +39,7 @@ const guardarBorrador = (app, st) => {
 };
 
 /* ---------- piezas ---------- */
-const progreso = st => `<div class="dp-prog" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${st.paso}" aria-valuetext="Paso ${st.paso} de 3: ${PASOS[st.paso - 1]}">${PASOS.map((_, i) => `<i class="${i < st.paso ? 'on' : ''}"></i>`).join('')}</div>
-  <p class="dp-paso">${st.tipoDoc === 'PROFORMA' ? 'Nueva proforma' : 'Nueva factura'} · Paso ${st.paso} de 3</p><h1 class="pag">${PASOS[st.paso - 1]}</h1>`;
+const progreso = st => `<h1 class="paso-h">${PASOS[st.paso - 1]}</h1>`;
 
 function sugerenciaHtml(it) {
   const s = F.sugerirAlicuota(it.descripcion, it.precio);
@@ -129,7 +130,7 @@ function faltaPaso(app, st, c) {
 const ctaHtml = (app, st, c, { atras = true, boton }) => {
   const falta = faltaPaso(app, st, c);
   return `<div class="cta dp-cta"><div class="dp-falta ${falta ? '' : 'ok'}" role="status">${esc(falta || (st.paso < 3 ? 'Todo listo para continuar.' : 'Todo listo para firmar y emitir.'))}</div>
-    <div class="dp-cta-fila">${atras ? `<button type="button" class="btn linea atras-ic" data-act="atras-paso" aria-label="Volver al paso anterior">${ico('atras')}</button>` : ''}${boton}</div></div>`;
+    <div class="dp-cta-fila">${boton}</div></div>`;
 };
 
 /* ---------- pasos ---------- */
@@ -147,7 +148,7 @@ function paso1(app, st, tipo) {
       <div class="chips chips-rif" role="group" aria-label="Tipo de documento del cliente">${TIPOS_RIF.map(x => `<button type="button" class="chip" data-act="tiporif" data-v="${x.v}" aria-pressed="${st.tipoRif === x.v}" aria-label="${x.v} - ${esc(x.nombre)}">${x.v}</button>`).join('')}</div>
       <div class="ayuda" style="margin:6px 0 12px"><b>${t.v}</b> · ${esc(t.nombre)}</div>
       <label class="campo"><span>${st.tipoRif === 'P' ? 'Número de pasaporte' : 'Cédula o RIF'}</span>
-        <input type="text" inputmode="numeric" data-f="nr" data-in="numrif" value="${esc(st.numRif)}" placeholder="${'JGP'.includes(st.tipoRif) ? '40123456-7' : '12345678'}" autocomplete="off" maxlength="12" ${malRif ? 'class="malo"' : ''} aria-describedby="rif-ayuda"></label>
+        <div class="campo-qr"><input type="text" inputmode="numeric" data-f="nr" data-in="numrif" value="${esc(st.numRif)}" placeholder="${'JGP'.includes(st.tipoRif) ? '40123456-7' : '12345678'}" autocomplete="off" maxlength="12" ${malRif ? 'class="malo"' : ''} aria-describedby="rif-ayuda"><button type="button" class="btn-qr" data-act="qr-campo" aria-label="Escanear el código QR del cliente">${ico('escanear', 'width="22" height="22"')}</button></div></label>
       <div class="ayuda ${malRif ? 'err' : ''}" id="rif-ayuda">${esc(p.ok ? 'Se busca solo al terminar de escribir.' : p.ayuda)}</div>
       ${cl.estado === 'buscando' ? '<div class="buscando" role="status">Buscando contribuyente…</div>' : ''}
       ${cl.estado === 'ok' ? `<div class="cliente-ok" role="status"><span class="cliente-ic">${ico('check', 'width="18" height="18" stroke-width="3"')}</span><span class="cliente-t"><b>${esc(st.draft.receptor.nombre)}</b><small class="rif">${esc(F.formatearRif(st.draft.receptor.rif))}${cl.domicilio ? ` · ${esc(cl.domicilio)}` : ''}</small></span></div>` : ''}
@@ -175,7 +176,7 @@ function paso2(app, st, tipo, c) {
     <div class="banner banner-cliente"><span class="banner-ic">${ico('perfil')}</span><span class="banner-t">Estás facturando a<small><b>${esc(d.receptor.nombre)}</b> · <span class="rif">${esc(F.formatearRif(d.receptor.rif))}</span></small></span>
       ${dp ? '' : '<button type="button" class="btn chico linea" data-act="cambiar-cliente">Cambiar</button>'}</div>
     ${dp ? `<div class="aviso"><b>Ref. ${esc(etiquetaDp(dp))} Nº ${esc(dp.numero)} de fecha ${esc(fechaCorta(String(dp.fechaEmision).slice(0, 10)))}.</b> Los ítems vienen del documento: descripción y cantidad quedan bloqueadas; el precio sí se edita.</div>
-      ${periodoCerrado(app, dp) ? `<label class="interruptor aviso warn" style="margin:8px 0"><span><b>El documento es de un período ya cerrado.</b> Confirmo que quiero facturarlo ahora.</span><input type="checkbox" data-in="periodo" ${st.periodoOk ? 'checked' : ''}></label>` : ''}` : ''}
+      ${periodoCerrado(app, dp) ? `<label class="casilla aviso warn" style="margin:8px 0"><input type="checkbox" data-in="periodo" ${st.periodoOk ? 'checked' : ''}><span><b>El documento es de un período ya cerrado.</b> Confirmo que quiero facturarlo ahora.</span></label>` : ''}` : ''}
     <div class="seccion-cab"><div class="sec" style="margin:18px 0 8px">Ítems</div>
       <div class="moneda"><span>Moneda</span><button type="button" class="moneda-btn" data-act="elegir-moneda" aria-haspopup="dialog" aria-label="Moneda de la factura: ${esc(nombreMoneda(d.moneda))}. Cambiar">${d.moneda === 'BS' ? 'Bs.' : esc(d.moneda)}${ico('abajo', 'width="16" height="16"')}</button></div></div>
     ${ext ? `<div class="aviso">${esc(rateBadge(d.moneda, rateOf(d.moneda)))}. Escribe los precios en ${esc(d.moneda)}: en la factura viajan en bolívares (precio × tasa, al céntimo).</div>` : ''}
@@ -206,23 +207,25 @@ const periodoCerrado = (app, dp) => String(dp.fechaEmision).slice(0, 7) < new Da
 
 /* ---------- firma (simulada) ---------- */
 function hojaFirma(app, alFirmar) {
-  const f = { pin: '', error: '', esperando: false, cerrada: false };
+  const f = { pin: '', error: '', cerrada: false, ocupada: false };
+  const etiqueta = estado(app).tipoDoc === 'PROFORMA' ? 'Proforma guardada' : 'Factura emitida';
+  const terminar = (a, r) => { if (f.ocupada) return; f.ocupada = true; confirmarConRostro(document.getElementById('telefono'), { final: etiqueta }, () => { a.cerrarHoja(); alFirmar(r); }); };
   const html = () => {
     const bloq = firma.bloqueadoHasta();
-    if (f.esperando) return `<div class="firma-espera" role="status"><div class="firma-rueda" aria-hidden="true"></div><b>Esperando la firma en la app…</b><p class="sub">En tu teléfono, confirma con tu huella o rostro. (Demostración: se aprueba sola.)</p></div>`;
     return `<p class="sub" style="margin:0 0 12px">Para emitir el documento firma con tu certificado de facturación. Es una demostración: no tiene validez fiscal.</p>
-      ${bloq ? `<div class="aviso mal">La firma está bloqueada por intentos fallidos hasta ${esc(bloq.slice(11, 16))}. Usa «Simular la firma en la app».</div>` : `<label class="campo"><span>PIN de firma</span><input type="password" data-f="pin" data-in="pin" value="${esc(f.pin)}" autocomplete="off" placeholder="Tu PIN" ${f.error ? 'class="malo"' : ''}></label>
+      ${bloq ? `<div class="aviso mal">La firma está bloqueada por intentos fallidos hasta ${esc(bloq.slice(11, 16))}. Usa «Firmar con rostro o huella».</div>` : `<label class="campo"><span>PIN de firma</span><input type="password" data-f="pin" data-in="pin" value="${esc(f.pin)}" autocomplete="off" placeholder="Tu PIN" ${f.error ? 'class="malo"' : ''}></label>
       ${f.error ? `<div class="err" role="alert">${esc(f.error)}</div>` : `<div class="ayuda">PIN de la cuenta de demostración: <b>${esc(PIN_DEMO)}</b>. Tras 5 fallos se bloquea 15 minutos.</div>`}`}
       <div class="acciones" style="margin-top:14px">
         ${bloq ? '' : '<button type="button" class="btn" data-act="firmar-pin">Firmar con PIN</button>'}
-        <button type="button" class="btn sec2" data-act="firmar-app">${ico('compartir')} Simular la firma en la app</button></div>`;
+        <button type="button" class="btn sec2" data-act="firmar-app">${ico('escanear')} Firmar con rostro o huella</button></div>
+      <p class="sub" style="margin:10px 0 0;text-align:center">Confirmarás con tu rostro o tu huella.</p>`;
   };
   app.hoja({
     titulo: 'Firmar y emitir', html, alCerrar: () => { f.cerrada = true; },
     entrada: { pin: (a, el) => { f.pin = el.value; } },
     act: {
-      'firmar-pin': a => { try { const r = firma.verificarPin(f.pin); a.cerrarHoja(); alFirmar(r); } catch (e) { f.error = e.message; a.refrescarHoja(); } },
-      'firmar-app': a => { f.esperando = true; a.refrescarHoja(); setTimeout(() => { if (!f.cerrada) { const r = firma.simulada(); a.cerrarHoja(); alFirmar(r); } }, 1600); },
+      'firmar-pin': a => { try { terminar(a, firma.verificarPin(f.pin)); } catch (e) { f.error = e.message; a.refrescarHoja(); } },
+      'firmar-app': a => terminar(a, firma.simulada()),
     },
   });
 }
@@ -309,6 +312,7 @@ export default {
   tab: 'facturar',
   atras: () => '#/facturar',
   sinTitulo: true,
+  paso(app) { const st = estado(app); return { eyebrow: `Paso ${st.paso} de 3`, titulo: st.tipoDoc === 'PROFORMA' ? 'Nueva proforma' : 'Nueva factura', n: st.paso, total: 3, atras: st.paso === 1 ? '#/facturar' : 'atras-paso' }; },
   titulo: app => (estado(app).tipoDoc === 'PROFORMA' ? 'Nueva proforma' : 'Nueva factura'),
   html(app) {
     const st = estado(app), tipo = app.store.perfil.tipo, c = F.calcular(st.draft, { tipo });
@@ -350,6 +354,7 @@ export default {
     tiporif: (app, el) => { const st = estado(app); st.tipoRif = el.dataset.v; st.cliente = { estado: 'idle' }; st.draft.receptor.nombre = ''; app.render(); if (st.numRif) consultar(app); },
     contrib: (app, el) => { estado(app).draft.receptor.contribuyente = el.dataset.v === '1'; app.render(); },
     sig: app => sigue(app, estado(app)),
+    'qr-campo': app => escanearCampo(app, { tipo: 'rif', alLeer: rif => { const st = estado(app), [tipo, num] = partirRif(rif); st.tipoRif = tipo; st.numRif = num; st.cliente = { estado: 'idle' }; app.render(); setTimeout(() => consultar(app), 0); } }),
     'atras-paso': app => { const st = estado(app); st.paso = Math.max(1, st.paso - 1); st.intento = false; app.render(); },
     'cambiar-cliente': app => { const st = estado(app); st.paso = 1; app.render(); const n = document.querySelector('[data-f="nr"]'); n?.focus(); n?.select?.(); },
     agregar: app => { const st = estado(app); st.draft.items.push(nuevoItem(st)); app.render(); },

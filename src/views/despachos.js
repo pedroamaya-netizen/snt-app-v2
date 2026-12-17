@@ -99,7 +99,7 @@ export const despachoDetalle = {
         ${facturaEnApp ? `<div style="margin-top:8px"><button type="button" class="btn sec2 dp-mini" data-ir="#/doc/${esc(d.factura.id)}">Ver la factura</button></div>` : ''}</div>` : ''}
       ${puedeFacturar ? `<div class="dp-grupo no-imprimir"><h2 class="dp-h">Facturar</h2>
         ${cerrado ? `<div class="aviso warn"><b>La mercancía salió en ${esc(nombrePeriodo(periodoDe(d.fechaEmision)).toLowerCase())}, un mes ya cerrado.</b> La factura debe emitirse en el mismo período de imposición en que salió la mercancía. Si la emites ahora, consulta antes con tu contador.</div>
-          <label class="interruptor"><span>Entiendo el riesgo y quiero facturar igualmente</span><input type="checkbox" data-in="acepto" ${s.acepto ? 'checked' : ''}></label>` : ''}
+          <label class="casilla"><input type="checkbox" data-in="acepto" ${s.acepto ? 'checked' : ''}><span>Entiendo el riesgo y quiero facturar igualmente</span></label>` : ''}
         <button type="button" class="btn" data-act="facturar" ${cerrado && !s.acepto ? 'disabled' : ''} style="margin-top:12px">Facturar ${d.tipo === 'ORDEN_ENTREGA' ? 'esta orden' : 'esta guía'}</button>
         <p class="sub" style="margin:10px 0 0">Se copian el cliente y los bienes con sus precios (sin IVA). En la factura la descripción y la cantidad no se cambian; el precio y el cliente sí. Al firmarla queda vinculada a este documento.</p></div>` : ''}
       ${documentoHtml(d)}

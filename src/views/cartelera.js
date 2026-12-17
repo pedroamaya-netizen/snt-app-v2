@@ -38,7 +38,7 @@ function vistaCalendario(app) {
     <div class="mes-nav" role="group" aria-label="Año"><button type="button" data-act="anio" data-d="-1" aria-label="Año anterior">${ico('atras', 'width="20" height="20"')}</button><b class="num">${s.anio}</b><button type="button" data-act="anio" data-d="1" aria-label="Año siguiente">${ico('der', 'width="20" height="20"')}</button></div>
     ${porMes.map((evs, m) => (evs.length ? `<div class="sec">${MESES[m][0].toUpperCase() + MESES[m].slice(1)}</div><div class="grupo">${evs.map(e => {
       const [t, k] = EST[e.estado], d = new Date(e.fecha + 'T12:00:00'), prox = sig && sig.id === e.id;
-      return `<div class="cal-fila ${prox ? 'prox' : ''}"><span class="cal-dia"><b class="num">${e.fecha.slice(8)}</b><small>${DIAS[d.getDay()]}</small></span>
+      return `<div class="cal-fila ${prox ? 'prox' : ''}" data-id="${esc(e.id)}"><span class="cal-dia"><b class="num">${e.fecha.slice(8)}</b><small>${DIAS[d.getDay()]}</small></span>
         <span class="cart-t"><b>${esc(e.titulo)}</b><span class="sub">${esc(e.detalle)}${prox ? ' · la próxima' : ''}</span></span>${t ? `<span class="cart-badge ${k}">${t}</span>` : ''}</div>`;
     }).join('')}</div>` : '')).join('')}`;
 }
@@ -51,7 +51,14 @@ export default {
     return `<div class="segmento seg-docs" role="group" aria-label="Cartelera">${SEGS.map(([k, t]) => `<button type="button" data-ir="#/cartelera/${k}" aria-pressed="${seg === k}">${t}${k === 'pagar' && c.porPagar.length ? ` <span class="cuenta-mini">${c.porPagar.length}</span>` : ''}</button>`).join('')}</div>
       ${seg === 'calendario' ? vistaCalendario(app) : seg === 'pagadas' ? vistaPagadas(c) : vistaPagar(app, c)}`;
   },
-  montar(app, [seg]) { const p = seg === 'calendario' && document.querySelector('#vista .cal-fila.prox'); if (p && !app.s.cal.visto) { app.s.cal.visto = true; p.scrollIntoView({ block: 'center' }); } },
+  /* En el calendario: si se llega desde el detalle de un vencimiento, se centra esa fecha y se resalta unos segundos; si no, se centra la próxima. */
+  montar(app, [seg]) {
+    if (seg !== 'calendario') return;
+    const id = app.s.calFoco; app.s.calFoco = null;
+    const fila = id && document.querySelector(`#vista .cal-fila[data-id="${CSS.escape(id)}"]`);
+    if (fila) { app.s.cal.visto = true; fila.scrollIntoView({ block: 'center' }); fila.classList.add('foco'); setTimeout(() => fila.isConnected && fila.classList.remove('foco'), 2600); return; }
+    const p = document.querySelector('#vista .cal-fila.prox'); if (p && !app.s.cal.visto) { app.s.cal.visto = true; p.scrollIntoView({ block: 'center' }); }
+  },
   act: {
     anio: (app, el) => { app.s.cal.anio += Number(el.dataset.d); app.render(); },
     ver: (app, el) => {
@@ -62,7 +69,8 @@ export default {
         <div class="fila"><span class="k">Prioridad</span><span class="v">${t}</span></div>
         <div class="fila"><span class="k">Monto estimado</span><span class="v num">${e.montoEstimado != null ? `Bs. ${F.fmt(e.montoEstimado)}` : 'Sin declarar'}</span></div>
         <div class="aviso" style="margin-top:12px">Esta app te avisa cuándo pagar; el pago se hace por los canales del SENIAT. La fecha es referencial: confírmala en el calendario oficial de tu terminal.</div>
-        <div class="acciones" style="margin-top:12px"><button type="button" class="btn sec2" data-ir="#/cartelera/calendario">Ver en el calendario</button></div>` });
+        <div class="acciones" style="margin-top:12px"><button type="button" class="btn sec2" data-act="ver-cal" data-id="${esc(e.id)}">Ver en el calendario</button></div>`,
+        act: { 'ver-cal': a => { a.s.cal ??= {}; a.s.cal.anio = Number(e.fecha.slice(0, 4)); a.s.calFoco = e.id; a.cerrarHoja(); if (location.hash === '#/cartelera/calendario') a.render(); else a.ir('#/cartelera/calendario'); } } });
     },
     'ver-pago': (app, el) => {
       const p = app.cartelera.obtener().pagadas.find(x => x.id === el.dataset.id); if (!p) return;

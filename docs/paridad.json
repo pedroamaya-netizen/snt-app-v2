@@ -224,7 +224,8 @@
       "app": "Preferencias de notificaciones",
       "muestra": "#/perfil/notificaciones",
       "web": "",
-      "estado": "solo-app"
+      "estado": "solo-app",
+      "nota": "Cinco temas de la app oficial (obligaciones, seguridad, comunicaciones oficiales, campañas, facturación) y tres avisos propios de esta app."
     },
     {
       "id": "ayuda",
@@ -260,11 +261,51 @@
     },
     {
       "id": "perfil-empresas",
-      "app": "Mis empresas (solo persona natural)",
+      "app": "Empresas: mis empresas y solicitudes",
       "muestra": "#/perfil/empresas",
       "web": "/profile/my-companies",
       "estado": "adaptada",
-      "nota": "Por confirmar el contenido de la pantalla de la web."
+      "nota": "Segmentos «Mis empresas» y «Solicitudes» (enviadas e invitaciones recibidas, con aceptar o rechazar), como en la versión oficial de rediseño. Por confirmar el contenido exacto de la web."
+    },
+    {
+      "id": "vincular-empresa",
+      "app": "Vincular otra empresa (4 pasos)",
+      "muestra": "#/vincular-empresa",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "RIF → confirmar empresa → rol → revisar y enviar. El paso 1 es el de la versión oficial; los pasos 2 a 4 son propuesta de esta app. La empresa debe aprobar la solicitud."
+    },
+    {
+      "id": "estado-cuenta",
+      "app": "Estado de cuenta (transacciones y compromisos)",
+      "muestra": "#/estado-cuenta",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "Replica el «Estado de cuenta» de la versión oficial de rediseño con IVA e ISLR (sin IGTF ni retenciones recibidas). Montos de demostración; falta la fuente real de transacciones y compromisos."
+    },
+    {
+      "id": "videos",
+      "app": "Videos de ayuda (lista por categoría)",
+      "muestra": "#/videos",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "Catálogo de 25 videos de la versión oficial de rediseño, con buscador y categorías."
+    },
+    {
+      "id": "video",
+      "app": "Reproductor de video de ayuda",
+      "muestra": "#/video/usuario",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "Reproductor de demostración (cuenta segundos y pasos): el archivo de video real aún no está conectado."
+    },
+    {
+      "id": "reportar",
+      "app": "Reportar un problema",
+      "muestra": "#/reportar",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "Motivo y descripción de hasta 300 caracteres. Se guarda solo en este navegador."
     },
     {
       "id": "perfil-autorizadas",

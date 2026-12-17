@@ -1,9 +1,22 @@
 /* Perfil: misma estructura que la app oficial. Cabecera de identidad · Mi cuenta · Seguridad · Comunicación · Soporte · Cerrar sesión.
  * Las herramientas de prueba (tipo de contribuyente, reiniciar datos) quedan al final, plegadas: no son parte del producto. */
-import { esc, ico, iniciales } from '../ui.js';
+import { esc, ico, iniciales, plural } from '../ui.js';
 import * as F from '../lib/fiscal.js';
+import { carruselVideos } from './videos.js';
+import { cambiarEmpresa } from './empresas.js';
 
 const fila = (h, i, t, s, { off = false, accion = '' } = {}) => `<button type="button" class="menu-fila ${off ? 'off' : ''}" ${off ? 'disabled' : accion || `data-ir="${h}"`}><span class="ic">${ico(i)}</span><span><b>${t}</b><span class="sub">${s}</span></span>${off ? '' : ico('der', 'class="chev" width="18" height="18"')}</button>`;
+/* Fila de una sola línea (Soporte): icono, título y flecha; sin subtítulo. */
+const filaUna = (h, i, t) => `<button type="button" class="menu-fila una" data-ir="${h}"><span class="ic">${ico(i)}</span><span><b>${t}</b></span>${ico('der', 'class="chev" width="18" height="18"')}</button>`;
+/* Mis empresas en el Perfil: una tarjeta por empresa activa, el acceso a solicitudes e invitaciones y el enlace para vincular otra. */
+const iniEmp = n => String(n).split(/[\s,.]+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'E';
+function seccionEmpresas(app) {
+  const c = app.cuenta.obtener(), activas = c.empresas.filter(e => e.estado === 'Activa');
+  return `<p class="sub emp-cuenta">${plural(activas.length, 'empresa vinculada', 'empresas vinculadas')}</p>${activas.map(e => `<div class="emp-card"><div class="emp-card-id"><span class="emp-ini" aria-hidden="true">${esc(iniEmp(e.nombre))}</span><span class="emp-t"><b>${esc(e.nombre)}</b><span class="sub">RIF <span class="num">${esc(e.rif)}</span>, ${esc(e.rol.toLowerCase())}</span></span></div>
+      <button type="button" class="btn linea emp-cambiar" data-act="cambiar-emp" data-id="${esc(e.id)}">${ico('cambio', 'width="18" height="18"')} Cambiar a esta empresa</button></div>`).join('')}
+    <button type="button" class="btn linea emp-sol" data-act="solicitudes">${ico('sobre', 'width="20" height="20"')} Solicitudes e invitaciones${c.invitaciones.length ? `<span class="cuenta">${c.invitaciones.length}</span>` : ''}</button>
+    <button type="button" class="btn-texto centrado" data-act="vincular">${ico('mas2', 'width="18" height="18"')} Vincular otra empresa</button>`;
+}
 const esEmpresa = p => /^[JG]/i.test(p.rif ?? '');
 const REGLAS_CLAVE = [[/.{8,}/, '8 caracteres o más'], [/[A-Z]/, 'una mayúscula'], [/\d/, 'un número']];
 
@@ -18,10 +31,14 @@ export default {
         <div class="perfil-id"><b>${esc(p.nombre)}</b><span class="sub">${esc(F.formatearRif(p.rif))}</span><span class="chip-ok">${ico('check', 'width="12" height="12"')} Identidad verificada</span></div>
         <button type="button" class="btn-ic" data-ir="#/perfil/actualizar" aria-label="Actualizar información">${ico('lapiz', 'width="20" height="20"')}</button>
       </div>
+      <div class="sec sec-cuenta"><span>Aprende en un minuto</span><button type="button" class="sec-enlace" data-ir="#/videos">Ver todos ${ico('der', 'width="14" height="14"')}</button></div>
+      ${carruselVideos()}
+      <div class="sec">Mis empresas</div>
+      ${seccionEmpresas(app)}
       <div class="sec">Administración del perfil</div>
       <div class="grupo">
         ${fila('#/perfil/actualizar', 'lapiz', 'Actualizar información', 'Correo, teléfonos y domicilios')}
-        ${emp ? fila('#/perfil/autorizadas', 'perfil', 'Personas autorizadas', `${c.autorizadas.length} con acceso a la empresa`) : fila('#/perfil/empresas', 'catalogo', 'Mis empresas', `${c.empresas.length} vinculadas`)}
+        ${emp ? fila('#/perfil/autorizadas', 'perfil', 'Personas autorizadas', `${c.autorizadas.length} con acceso a la empresa`) : ''}
         ${fila('', 'candado', 'Cambio de clave', 'Actualiza tu clave de acceso', { accion: 'data-act="clave"' })}
       </div>
       <div class="sec">Mi cuenta</div>
@@ -35,9 +52,10 @@ export default {
       <div class="grupo">${fila('#/perfil/notificaciones', 'campana', 'Preferencias de notificaciones', 'Cuáles te avisan en el teléfono')}</div>
       <div class="sec">Soporte</div>
       <div class="grupo">
-        ${fila('#/ayuda', 'ayuda', 'Centro de ayuda', 'Preguntas frecuentes')}
-        ${fila('#/ayuda/soporte', 'auricular', 'Ayuda y soporte', 'Llamar, oficinas y contacto')}
-        ${fila('#/privacidad', 'libro', 'Términos y privacidad', 'Cómo usamos tus datos')}
+        ${filaUna('#/ayuda', 'ayuda', 'Centro de ayuda')}
+        ${filaUna('#/ayuda/soporte', 'auricular', 'Ayuda y soporte')}
+        ${filaUna('#/privacidad', 'libro', 'Términos y privacidad')}
+        ${filaUna('#/reportar', 'alertac', 'Reportar un problema')}
       </div>
       <button type="button" class="btn peligro" data-act="salir" style="margin-top:18px">${ico('salir')} Cerrar sesión</button>
       <details class="demo-tools">
@@ -56,6 +74,9 @@ export default {
     'reiniciar-datos': app => { app.reiniciarTodo({ conDatos: true }); app.toast('Datos de ejemplo restaurados'); app.render(); },
     'reiniciar-vacio': app => { app.reiniciarTodo({ conDatos: false }); app.toast('Demostración reiniciada: la numeración empieza en 00000001'); app.render(); },
     clave: app => hojaClave(app),
+    'cambiar-emp': (app, el) => { const e = app.cuenta.obtener().empresas.find(x => x.id === el.dataset.id); if (e) cambiarEmpresa(app, e); },
+    solicitudes: app => { (app.s.emp ??= {}).seg = 'solicitudes'; app.ir('#/perfil/empresas'); },
+    vincular: app => { app.s.vinc = null; app.ir('#/vincular-empresa'); },
   },
 };
 
@@ -245,63 +266,36 @@ export const perfilBiometria = {
 };
 
 /* ---------- Preferencias de notificaciones ---------- */
-const PREFS = [
-  ['vencimientos', 'Vencimientos y pagos', 'Obligaciones próximas o vencidas de la Cartelera fiscal'],
-  ['despachos', 'Despachos por facturar', 'Mercancía despachada que aún no tiene factura'],
-  ['documentos', 'Documentos', 'Proformas por convertir en factura'],
-  ['retenciones', 'Retenciones', 'Compras que aún no tienen comprobante de retención'],
+/* [clave, icono, título, descripción]. Las cuatro primeras son los temas que ofrece la app oficial; las tres últimas son avisos de esta app. */
+const PREFS_SENIAT = [
+  ['vencimientos', 'reloj', 'Obligaciones y vencimientos', 'Fechas límite, recordatorios y alertas fiscales'],
+  ['seguridad', 'escudo', 'Seguridad de la cuenta', 'Actividad inusual, nuevos accesos y cambios de clave'],
+  ['oficiales', 'nota', 'Comunicaciones oficiales', 'Resoluciones, providencias y notificaciones del SENIAT'],
+  ['campanas', 'libro', 'Campañas informativas y educativas', 'Guías, calendarios, incentivos y novedades fiscales'],
+  ['facturacion', 'factura', 'Facturación y pagos', 'Facturas emitidas y pagos procesados'],
 ];
+const PREFS_APP = [
+  ['despachos', 'camion', 'Despachos por facturar', 'Mercancía despachada que aún no tiene factura'],
+  ['documentos', 'nota', 'Proformas por convertir', 'Proformas que esperan pasar a factura'],
+  ['retenciones', 'rif', 'Retenciones por emitir', 'Compras que aún no tienen comprobante de retención'],
+];
+const prefFila = (app, [k, i, t, s]) => `<label class="interruptor pref-fila"><span class="ic">${ico(i)}</span><span class="pref-t"><b>${t}</b><span class="sub">${s}</span></span><input type="checkbox" data-in="pref" data-k="${k}" ${app.cuenta.pref(k) ? 'checked' : ''}></label>`;
+const contarPrefs = app => { const todas = [...PREFS_SENIAT, ...PREFS_APP]; return [todas.filter(([k]) => app.cuenta.pref(k)).length, todas.length]; };
 export const perfilNotificaciones = {
   tab: 'perfil',
   titulo: () => 'Preferencias de notificaciones',
   atras: () => '#/perfil',
   html(app) {
-    return `<p class="sub" style="margin:0 0 6px">Elige de qué quieres que te avisemos en el teléfono.</p>
-      <div class="card">${PREFS.map(([k, t, s]) => `<label class="interruptor"><span><b>${t}</b><span class="sub" style="display:block">${s}</span></span><input type="checkbox" data-in="pref" data-k="${k}" ${app.cuenta.pref(k) ? 'checked' : ''}></label>`).join('')}</div>`;
+    const [on, n] = contarPrefs(app);
+    return `<div class="pref-nota"><span class="pref-nota-ic">${ico('campana', 'width="18" height="18"')}</span><p>Todas las notificaciones llegan a tu bandeja de <b>Notificaciones</b>. Aquí eliges cuáles te avisan también en el teléfono.</p></div>
+      <div class="sec sec-cuenta"><span>Del SENIAT</span><small class="num" id="pref-cuenta">${on} de ${n} activas</small></div>
+      <div class="grupo">${PREFS_SENIAT.map(p => prefFila(app, p)).join('')}</div>
+      <div class="sec">Tu actividad en la app</div>
+      <div class="grupo">${PREFS_APP.map(p => prefFila(app, p)).join('')}</div>
+      <div class="acciones dos" style="margin-top:16px"><button type="button" class="btn linea" data-act="todas" data-v="1">Activar todas</button><button type="button" class="btn linea" data-act="todas" data-v="0">Silenciar todas</button></div>`;
   },
-  entrada: { pref: (app, el) => { app.cuenta.setPref(el.dataset.k, el.checked); app.render(); } },
-};
-
-/* ---------- Mis empresas (persona natural) ---------- */
-const ROLES = ['Autorizado', 'Representante legal'];
-export const perfilEmpresas = {
-  tab: 'perfil',
-  titulo: () => 'Mis empresas',
-  atras: () => '#/perfil',
-  html(app) {
-    const es = app.cuenta.obtener().empresas;
-    return `<p class="sub" style="margin:0 0 12px">Empresas a las que tienes acceso con tu cuenta personal.</p>
-      ${es.length ? `<div class="grupo">${es.map(e => `<div class="menu-fila dir"><span class="ic">${ico('catalogo')}</span><span><b>${esc(e.nombre)}</b><span class="sub">${esc(e.rif)} · ${esc(e.rol)}</span></span>
-        ${e.estado === 'Pendiente' ? '<span class="badge nd">Pendiente</span>' : `<button type="button" class="btn chico linea" data-act="salir" data-id="${esc(e.id)}">Salir</button>`}</div>`).join('')}</div>`
-        : '<div class="card vacio">Aún no estás vinculado a ninguna empresa.</div>'}
-      <button type="button" class="btn linea" data-act="vincular" style="margin-top:12px">${ico('plus')} Vincular otra empresa</button>`;
-  },
-  act: {
-    vincular: app => {
-      let rif = '', rol = ROLES[0], err = '';
-      app.hoja({
-        titulo: 'Vincular otra empresa',
-        html: () => `<label class="campo"><span>RIF de la empresa</span><input type="text" data-f="er" data-in="rif" value="${esc(rif)}" placeholder="J-12345678-9" autocomplete="off" ${err ? 'class="malo"' : ''}></label>${err ? `<div class="err">${err}</div>` : ''}
-          <div class="sub" style="margin:4px 0 6px">Tu rol</div><div class="chips">${ROLES.map(r => `<button type="button" class="chip" data-act="rol" data-v="${r}" aria-pressed="${rol === r}">${r}</button>`).join('')}</div>
-          <div class="aviso">La empresa debe aprobar tu solicitud. Mientras tanto aparecerá como «Pendiente».</div>
-          <button type="button" class="btn" data-act="enviar">Enviar solicitud</button>`,
-        entrada: { rif: (a, el) => { rif = el.value.toUpperCase().trim(); } },
-        act: {
-          rol: (a, el) => { rol = el.dataset.v; a.refrescarHoja(); },
-          enviar: a => { if (!F.rifValido(rif)) { err = 'RIF no válido (ej.: J-12345678-9).'; return a.refrescarHoja(); } a.cuenta.vincularEmpresa(F.formatearRif(rif), rol); a.cerrarHoja(); a.render(); a.toast('Solicitud enviada'); },
-        },
-      });
-    },
-    salir: (app, el) => {
-      const e = app.cuenta.obtener().empresas.find(x => x.id === el.dataset.id);
-      if (e) app.hoja({
-        titulo: 'Salir de esta empresa',
-        html: () => `<p class="sub">Dejarás de tener acceso a <b>${esc(e.nombre)}</b>. Para volver, tendrás que solicitar el acceso otra vez.</p>
-          <div class="acciones dos"><button type="button" class="btn linea" data-act="__cerrar">Cancelar</button><button type="button" class="btn peligro" data-act="si">Salir</button></div>`,
-        act: { si: a => { a.cuenta.salirEmpresa(e.id); a.cerrarHoja(); a.render(); a.toast('Saliste de la empresa'); } },
-      });
-    },
-  },
+  entrada: { pref: (app, el) => { app.cuenta.setPref(el.dataset.k, el.checked); const [on, n] = contarPrefs(app); const c = document.getElementById('pref-cuenta'); if (c) c.textContent = `${on} de ${n} activas`; } },
+  act: { todas: (app, el) => { for (const [k] of [...PREFS_SENIAT, ...PREFS_APP]) app.cuenta.setPref(k, el.dataset.v === '1'); app.render(); app.toast(el.dataset.v === '1' ? 'Activaste todas las notificaciones' : 'Silenciaste todas las notificaciones del teléfono'); } },
 };
 
 /* ---------- Personas autorizadas (persona jurídica) ---------- */

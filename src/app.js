@@ -9,18 +9,24 @@ import { emitidas, detalle } from './views/emitidas.js';
 import { notaCredito, notaDebito } from './views/notas.js';
 import libros from './views/libros.js';
 import catalogo from './views/catalogo.js';
-import perfil, { perfilEditar, perfilDomicilio, perfilSesiones, perfilBiometria, perfilNotificaciones, perfilEmpresas, perfilAutorizadas } from './views/perfil.js';
-import { ayuda, soporte, oficinas, privacidad } from './views/ayuda.js';
+import perfil, { perfilEditar, perfilDomicilio, perfilSesiones, perfilBiometria, perfilNotificaciones, perfilAutorizadas } from './views/perfil.js';
+import { perfilEmpresas, vincularEmpresa } from './views/empresas.js';
+import { videos, reproductor } from './views/videos.js';
+import { ayuda, soporte, oficinas, privacidad, reportar } from './views/ayuda.js';
 import { crearCuenta } from './lib/cuenta.js';
+import { crearAvisos } from './lib/avisos.js';
+import { marcasS } from './marca.js';
 import rif, { rifActualizar } from './views/rif.js';
 import cartelera from './views/cartelera.js';
+import estadoCuenta from './views/estado-cuenta.js';
 import servicios from './views/servicios.js';
 import notificaciones from './views/notificaciones.js';
 import { abrirEscaner } from './views/escaner.js';
 import { montarBarra } from './scrollbar.js';
+import { montarSelectores } from './selector.js';
 import { crearNotificaciones } from './lib/notificaciones.js';
 import { crearCartelera } from './lib/cartelera.js';
-import login from './views/login.js';
+import login, { mostrarSplash, saltarIntro } from './views/login.js';
 import { despachos, despachoNuevo, despachoDetalle } from './views/despachos.js';
 import { retenciones, retencionNueva, retencionDetalle } from './views/retenciones.js';
 import { recibidos, recibidoDetalle } from './views/recibidos.js';
@@ -29,9 +35,9 @@ import { crearRetenciones } from './lib/retenciones.js';
 import { crearCompras } from './lib/compras.js';
 
 const RUTAS = [
-  [/^#\/inicio$/, inicio], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
+  [/^#\/inicio$/, inicio], [/^#\/estado-cuenta$/, estadoCuenta], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
   [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
-  [/^#\/rif\/actualizar$/, rifActualizar], [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
+  [/^#\/rif\/actualizar$/, rifActualizar], [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/vincular-empresa$/, vincularEmpresa], [/^#\/videos$/, videos], [/^#\/video\/([^/]+)$/, reproductor], [/^#\/reportar$/, reportar], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
   [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
   [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
   [/^#\/recibidos$/, recibidos], [/^#\/recibido\/([^/]+)$/, recibidoDetalle],
@@ -81,17 +87,24 @@ function conservarFoco(fn, cont) {
 }
 /** Pantalla anterior dentro de la app. Los detalles (factura, despacho, retención…) vuelven a donde se vino; los asistentes y la propia pantalla no cuentan. */
 let anterior = null, actual = location.hash;
-const ES_FLUJO = /^#\/(rif\/actualizar|factura\/nueva|despacho\/nuevo|retencion\/nueva|nc\/|nd\/|login)/;
+const ES_FLUJO = /^#\/(rif\/actualizar|vincular-empresa|factura\/nueva|despacho\/nuevo|retencion\/nueva|nc\/|nd\/|login)/;
 function atrasDe(vista, p) {
   const fijo = vista.atras?.(app, p) ?? null;
   return vista.atrasPrevia && anterior && anterior !== location.hash && !ES_FLUJO.test(anterior) ? anterior : fijo;
 }
+/** Cabecera oscura de los asistentes («Paso 2 de 4» + barras de avance): { eyebrow, titulo, n, total, atras } — atras es un hash o el nombre de una acción de la vista. */
+const cabPaso = s => `<div class="paso-fila">${s.atras.startsWith('#') ? `<button type="button" class="paso-atras" data-ir="${esc(s.atras)}" aria-label="Volver">${ico('atras')}</button>` : `<button type="button" class="paso-atras" data-act="${esc(s.atras)}" aria-label="Volver al paso anterior">${ico('atras')}</button>`}
+  <div class="paso-t"><span>${esc(s.eyebrow)}</span><b>${esc(s.titulo)}</b></div></div>
+  ${s.total > 0 ? `<div class="paso-barras" role="progressbar" aria-valuemin="1" aria-valuemax="${s.total}" aria-valuenow="${s.n}" aria-label="${esc(s.titulo)}">${Array.from({ length: s.total }, (_, i) => `<i class="${i < s.n ? 'on' : ''}"></i>`).join('')}</div>` : ''}${marcasS('paso-s', 330)}`;
 function render() {
   const { vista, p } = ruta();
-  const atras = atrasDe(vista, p), tipo = store.perfil.tipo;
+  const atras = atrasDe(vista, p), tipo = store.perfil.tipo, paso = vista.paso?.(app, p);
   $('telefono').classList.toggle('completa', !!vista.completa);
+  $('telefono').classList.toggle('entrada', !!vista.entrada);
+  $('telefono').classList.toggle('paso', !!paso);
+  $('cab').classList.toggle('paso-cab', !!paso);
   const nn = app.notificaciones.noLeidas();
-  $('cab').innerHTML = (atras
+  $('cab').innerHTML = paso ? cabPaso(paso) : (atras
     ? `<button type="button" class="atras" data-ir="${esc(atras)}" aria-label="Volver">${ico('atras')}</button>`
     : '<img class="logo" src="./src/assets/seniat-sintesis-positivo.svg" alt="SENIAT" width="106" height="30">')
     + `<div class="cab-acc"><button type="button" class="cab-btn" data-act-global="escanear" aria-label="Escanear código QR">${ico('escanear', 'width="22" height="22"')}</button>
@@ -133,6 +146,7 @@ tel.addEventListener('input', entrada);
 tel.addEventListener('change', entrada);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && hojaActual) app.cerrarHoja(); });
 montarBarra($('vista'), $('telefono'));
+montarSelectores($('telefono'));
 const marcarScroll = () => $('cab').classList.toggle('elevada', $('vista').scrollTop > 0);
 $('vista').addEventListener('scroll', marcarScroll, { passive: true });
 window.addEventListener('hashchange', () => { if (actual !== location.hash) { anterior = actual; actual = location.hash; } if (hojaActual) app.cerrarHoja(); render(); $('vista').scrollTop = 0; marcarScroll(); });
@@ -145,6 +159,7 @@ app.retenciones = crearRetenciones(app);
 app.compras = crearCompras(app);
 app.cartelera = crearCartelera(app);
 app.cuenta = crearCuenta(app);
+app.avisos = crearAvisos(app);
 app.notificaciones = crearNotificaciones(app);
 app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cartelera, app.notificaciones, app.cuenta];
 app.reiniciarTodo = ({ conDatos }) => { app.store.reiniciar({ conDatos }); app.modulos().forEach(m => m.reiniciar?.({ conDatos, modo: conDatos === true ? 'demo' : (conDatos || 'vacio') })); app.s = {}; };
@@ -152,5 +167,8 @@ store.subscribe(() => { /* las vistas se repintan en cada acción */ });
 
 if (!location.hash) location.replace('#/inicio');
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('dev')) import('./dev-datos.js').then(m => m.montarSelectorDatos(app));
+const sinSplash = new URLSearchParams(location.search).has('datos') || new URLSearchParams(location.search).has('sinsplash');
+if (sinSplash) saltarIntro();
 render();
+if (!sinSplash && conSesion()) mostrarSplash($('telefono'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

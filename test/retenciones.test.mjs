@@ -130,7 +130,7 @@ test('pantallas: lista, flujo en 4 pasos y detalle se pintan sin errores y escap
     const h0 = retencionNueva.html(app);
     app.s.ret.nuevo.paso = paso;
     const h = retencionNueva.html(app);
-    assert.ok(h.includes(`Paso ${paso + 1} de 4`), `paso ${paso}`); assert.ok(h0.length > 100);
+    assert.equal(retencionNueva.paso(app).eyebrow, `Paso ${paso + 1} de 4`, `paso ${paso}`); assert.ok(h.includes('class="paso-h"')); assert.ok(h0.length > 100);
   }
   const det = retencionDetalle.html(app, [doc.id]);
   assert.ok(det.includes(doc.numero) && !det.includes('<img src=x') && det.includes('&lt;img'));

@@ -54,6 +54,21 @@ export function crearCartelera(app, storage = globalThis.localStorage) {
     obtener: () => armarCartelera(hoyDe(app), terminal(), e),
     calendario(anio) { const hoy = hoyDe(app); return F.calendario(anio, terminal()).map(x => ({ ...x, id: `${x.tipo}-${x.fecha}` })).map(x => ({ ...x, estado: estadoDe(x, hoy, e.pagos), dias: F.diasHasta(hoy, x.fecha) })); },
     terminal,
+    /** Estado de cuenta: transacciones de los últimos 12 meses (pagos y declaraciones) y compromisos (por pagar, hasta 90 días y vencidos de los últimos 30). Los montos son de demostración. */
+    estadoCuenta() {
+      const hoy = hoyDe(app), term = terminal(), y = Number(hoy.slice(0, 4));
+      const todas = obligaciones(hoy, term).map(x => ({ ...x, dias: F.diasHasta(hoy, x.fecha) }));
+      const periodo = x => { const a = Number(x.fecha.slice(0, 4)), m = Number(x.fecha.slice(5, 7)); return x.tipo === 'iva' ? `${m === 1 ? a - 1 : a}` : x.detalle.startsWith('Ejercicio') ? `${a - 1}` : `${a}`; };
+      const titulo = x => (x.tipo === 'iva' ? `${x.titulo} ${periodo(x)}` : x.titulo === 'ISLR definitiva' ? `ISLR definitiva, ejercicio ${periodo(x)}` : `${x.titulo} ${periodo(x)}, ${x.detalle.toLowerCase()}`);
+      const demo = (x, n) => (x.tipo === 'iva' ? 1842.6 : 3420 + n * 10);
+      const transacciones = todas.map((x, n) => ({ x, n })).filter(({ x }) => x.dias <= 0 && x.dias >= -365)
+        .map(({ x, n }) => { const p = e.pagos[x.id]; return p || x.dias < -VENTANA ? { id: x.id, tipo: x.tipo, titulo: titulo(x), detalle: x.detalle, fecha: p?.fecha ?? x.fecha, monto: p?.monto ?? demo(x, n), origen: p?.origen ?? 'PAGO' } : null; })
+        .filter(Boolean).sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const compromisos = todas.map((x, n) => ({ x, n })).filter(({ x }) => !e.pagos[x.id] && x.dias >= -VENTANA && x.dias <= 90)
+        .map(({ x, n }) => ({ id: x.id, tipo: x.tipo, titulo: titulo(x), detalle: x.detalle, fecha: x.fecha, dias: x.dias, vencido: x.dias < 0, monto: e.declaradas[x.id]?.monto ?? demo(x, n), estimado: e.declaradas[x.id]?.monto == null }))
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
+      return { transacciones, compromisos, anio: y };
+    },
     resumen() { const c = api.obtener(); return { porPagar: c.porPagar.length, vencidas: c.porPagar.filter(x => x.estado === 'VENCIDA').length, proxima: c.porPagar[0] ?? null }; },
     reiniciar({ conDatos } = {}) { if (conDatos) sembrar(); else e = { pagos: {}, declaradas: {}, sembrado: true }; guardar(); },
   };

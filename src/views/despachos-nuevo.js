@@ -5,6 +5,9 @@
  * al escribir se actualizan los avisos y la barra inferior SIN repintar el formulario (no se pierde el teclado); lo estructural
  * (cambiar de paso, elegir factura, agregar una línea…) sí repinta. */
 import { esc, ico, fechaCorta, hora } from '../ui.js';
+import { confirmarConRostro } from './rostro.js';
+import { escanearCampo } from './escaner.js';
+import { partirRif } from '../lib/directorio.js';
 import { DPC_TIPOS_VEHICULO, DPC_AYUDA_OTRO, dpcPesoRequerido, dpcCaracasIso, dpcLicencia } from '../lib/despacho-core.js';
 import * as FM from '../lib/despachos-form.js';
 import { TIPOS, MOTIVOS, qty, monto, pesoTxt, documentoHtml, norm, ligarBarra } from './despachos-comun.js';
@@ -91,9 +94,9 @@ function paso0(app, st, c) {
 }
 
 /* ---------- paso 2: destinatario ---------- */
-function filaRif({ tipos, tipo, num, ent, entTipo, ek, f, et, max }) {
-  return `<div class="dp-rif"><label class="campo"><span>Tipo</span><select data-f="${f}t" data-in="${entTipo}" aria-label="Tipo de documento de ${esc(et)}">${opts(tipos.map(t => [t, t]), tipo)}</select></label>
-    <label class="campo"><span>${esc(et)}</span><input type="text" inputmode="numeric" data-f="${f}n" data-in="${ent}" data-ek="${ek}" value="${esc(num)}" maxlength="${max}" autocomplete="off" placeholder="Solo números"></label></div>${slotErr(ek)}`;
+function filaRif({ tipos, tipo, num, ent, entTipo, ek, f, et, max, qr }) {
+  return `<div class="dp-rif ${qr ? 'con-qr' : ''}"><label class="campo"><span>Tipo</span><select data-f="${f}t" data-in="${entTipo}" aria-label="Tipo de documento de ${esc(et)}">${opts(tipos.map(t => [t, t]), tipo)}</select></label>
+    <label class="campo"><span>${esc(et)}</span><input type="text" inputmode="numeric" data-f="${f}n" data-in="${ent}" data-ek="${ek}" value="${esc(num)}" maxlength="${max}" autocomplete="off" placeholder="Solo números"></label>${qr ? `<button type="button" class="btn-qr" data-act="${qr}" aria-label="Escanear el código QR: ${esc(et)}">${ico('escanear', 'width="22" height="22"')}</button>` : ''}</div>${slotErr(ek)}`;
 }
 const consultaHtml = (r, lbl) => (r ? `<div class="dp-consulta ${r.ok ? 'ok' : 'no'}" role="status">${esc(r.msg)}</div>` : '');
 function paso1(app, st, c) {
@@ -101,7 +104,7 @@ function paso1(app, st, c) {
   const emisor = grupo('Emisor', 'Quien despacha la mercancía.', `${dato('Nombre o razón social', conFac ? factura.emisor.nombre : p.nombre)}${dato('RIF', conFac ? factura.emisor.rif : p.rif)}
     ${conFac ? dato('Domicilio fiscal', factura.emisor.domicilio) : campo({ et: 'Domicilio fiscal', f: 'dom', ent: 'domicilio', v: st.domicilio, ek: 'domicilio', max: 250, ayuda: 'Sale de tu perfil; puedes corregirlo para este documento.' })}`);
   const receptor = grupo('Receptor', 'A quién y adónde va la mercancía.', `${conFac ? `${dato('Nombre o razón social', factura.receptor.nombre)}${dato('RIF', factura.receptor.rif)}`
-    : `${filaRif({ tipos: FM.TIPOS_DOC, tipo: st.destTipo, num: st.destNum, ent: 'destNum', entTipo: 'destTipo', ek: 'rif', f: 'dest', et: 'RIF o cédula del destinatario', max: 10 })}
+    : `${filaRif({ tipos: FM.TIPOS_DOC, tipo: st.destTipo, num: st.destNum, ent: 'destNum', entTipo: 'destTipo', ek: 'rif', f: 'dest', et: 'RIF o cédula del destinatario', max: 10, qr: 'qr-dest' })}
       <button type="button" class="btn linea dp-consultar" data-act="consultar-dest" disabled>Consultar</button><div data-slot="consulta-dest">${consultaHtml(st.consulta.dest)}</div>
       ${campo({ et: 'Nombre o razón social', f: 'dnom', ent: 'destNombre', v: st.destNombre, ek: 'nombre', max: 150, opc: st.motivo === 'TRASLADO_ALMACENES', ayuda: st.motivo === 'TRASLADO_ALMACENES' ? 'Si lo dejas vacío, eres tú mismo (traslado entre tus almacenes).' : '' })}`}
     <label class="campo"><span>Dirección de destino</span><textarea data-f="ddir" data-in="direccion" data-ek="direccion" maxlength="250" rows="3" autocomplete="off">${esc(st.direccion)}</textarea></label>${slotErr('direccion')}<div class="ayuda" data-slot="cdir"></div>`);
@@ -117,7 +120,7 @@ function paso2(app, st) {
     ${campo({ et: 'Marca', f: 'vma', ent: 'vMarca', v: v.marca, max: 60, opc: true })}${campo({ et: 'Modelo', f: 'vmo', ent: 'vModelo', v: v.modelo, max: 60, opc: true })}
     ${campo({ et: 'Placa', f: 'vpl', ent: 'vPlaca', v: v.placa, ek: 'placa', max: 15, ph: 'Ej.: A12BC3D', extra: 'autocapitalize="characters" spellcheck="false"' })}
     ${campo({ et: 'Número de transporte', f: 'vnt', ent: 'vTransp', v: v.numeroTransporte, max: 30, opc: true })}`);
-  const cond = grupo('Conductor', 'Quien conduce el vehículo.', `${filaRif({ tipos: FM.TIPOS_CED, tipo: cd.tipo, num: cd.num, ent: 'cNum', entTipo: 'cTipo', ek: 'conductorCedula', f: 'cond', et: 'Cédula del conductor', max: 9 })}
+  const cond = grupo('Conductor', 'Quien conduce el vehículo.', `${filaRif({ tipos: FM.TIPOS_CED, tipo: cd.tipo, num: cd.num, ent: 'cNum', entTipo: 'cTipo', ek: 'conductorCedula', f: 'cond', et: 'Cédula del conductor', max: 9, qr: 'qr-cond' })}
     <button type="button" class="btn linea dp-consultar" data-act="consultar-cond" disabled>Consultar</button><div data-slot="consulta-cond">${consultaHtml(st.consulta.cond)}</div>
     ${campo({ et: 'Nombre del conductor', f: 'cnom', ent: 'cNombre', v: cd.nombre, ek: 'conductorNombre', max: 150 })}
     ${campo({ et: 'Nro. de contacto', f: 'cco', ent: 'cContacto', v: cd.contacto, ek: 'contacto', modo: 'numeric', max: 15, opc: true, tipo: 'tel' })}`);
@@ -176,21 +179,17 @@ function paso3(app, st, c) {
 /* ---------- paso 5: revisión ---------- */
 const paso4 = (app, st, c) => `<div class="aviso warn"><b>Revisa antes de emitir.</b> Una vez emitido, el documento no se modifica (solo se puede facturar o anular). Imprímelo o llévalo en formato digital: debe acompañar la mercancía durante el traslado.</div>
   ${documentoHtml(c.v.preview)}
-  <label class="interruptor dp-confirmo"><span>Confirmo los ítems, el destino y el transporte</span><input type="checkbox" data-in="confirmo" ${st.confirmado ? 'checked' : ''}></label>`;
+  <label class="casilla dp-confirmo"><input type="checkbox" data-in="confirmo" ${st.confirmado ? 'checked' : ''}><span>Confirmo los ítems, el destino y el transporte</span></label>`;
 
 /* ---------- barra inferior ---------- */
 function ctaHtml(st, c) {
   const ultimo = st.paso === FM.PASOS.length - 1, falt = ultimo ? [] : FM.faltan(c.v.errs, st.paso);
   const msg = ultimo ? (st.confirmado ? '' : 'Confirma los datos para poder firmar.') : falt.length ? `Falta ${LISTA.format(falt)}.` : 'Todo listo para continuar.';
   return `${msg ? `<div class="dp-falta ${!ultimo && !falt.length ? 'ok' : ''}" role="status">${esc(msg)}</div>` : ''}
-    <div class="dp-cta-fila">${st.paso > 0 ? `<button type="button" class="btn linea atras-ic dp-atras" data-act="atras" aria-label="Volver al paso anterior">${ico('atras')}</button>` : ''}
+    <div class="dp-cta-fila">
     <button type="button" class="btn" data-act="${ultimo ? 'firmar' : 'siguiente'}" ${ultimo && !st.confirmado ? 'disabled' : ''}>${ultimo ? 'Firmar y emitir' : 'Continuar'}</button></div>`;
 }
-const cabecera = st => {
-  const n = FM.PASOS.length, p = FM.PASOS[st.paso];
-  return `<div class="dp-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${st.paso + 1}" aria-valuetext="Paso ${st.paso + 1} de ${n}: ${esc(p.corto)}">${FM.PASOS.map((_, i) => `<i class="${i <= st.paso ? 'on' : ''}"></i>`).join('')}</div>
-    <p class="dp-paso">Nuevo despacho · Paso ${st.paso + 1} de ${n}</p><h1 class="pag">${esc(p.titulo)}</h1>`;
-};
+const cabecera = st => `<h1 class="paso-h">${esc(FM.PASOS[st.paso].titulo)}</h1>`;
 
 /* ---------- avisos en vivo (sin repintar) ---------- */
 function refrescar(app) {
@@ -288,7 +287,7 @@ function hojaFirma(app) {
     st.clave ??= globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
       const d = a.despachos.emitir({ ...calc(a, st).v.solicitud, ...firma, clave: st.clave });
-      a.s.dpn = null; a.cerrarHoja(); a.toast(`${TIPOS[d.tipo].label} Nº ${d.numero} emitida`); a.ir(`#/despacho/${d.id}`);
+      confirmarConRostro(document.getElementById('telefono'), { final: `${TIPOS[d.tipo].label} emitida` }, () => { a.s.dpn = null; a.cerrarHoja(); a.toast(`${TIPOS[d.tipo].label} Nº ${d.numero} emitida`); a.ir(`#/despacho/${d.id}`); });
     } catch (e) {
       f.busy = false; f.pin = ''; st.clave = null;
       const hasta = e.campos?.bloqueadoHasta;
@@ -306,7 +305,8 @@ function hojaFirma(app) {
         <div class="ayuda">PIN de demostración: <b class="nro">Fact#2026x</b>. Cinco fallos seguidos bloquean la firma 15 minutos.</div>
         ${f.error && !b ? `<div class="aviso mal" role="alert">${esc(f.error)}</div>` : ''}
         <div class="acciones" style="margin-top:14px"><button type="button" class="btn" data-act="firmar-pin" ${f.pin && !b ? '' : 'disabled'}>Firmar y emitir</button>
-          <button type="button" class="btn linea" data-act="firmar-app">Simular la firma en la app</button></div>`;
+          <button type="button" class="btn linea" data-act="firmar-app">${ico('escanear')} Firmar con rostro o huella</button></div>
+        <p class="sub" style="margin:10px 0 0;text-align:center">Confirmarás con tu rostro o tu huella.</p>`;
     },
     entrada: { pin: (a, el) => { f.pin = el.value; f.error = ''; const bt = document.querySelector('#hoja [data-act="firmar-pin"]'); if (bt) bt.disabled = !f.pin; } },
     act: { 'firmar-pin': a => { if (f.pin) emitirYa(a, { pin: f.pin }); }, 'firmar-app': a => emitirYa(a, { firmaDispositivo: 'app' }) },
@@ -317,6 +317,7 @@ function hojaFirma(app) {
 export const despachoNuevo = {
   tab: 'despachos',
   sinTitulo: true,
+  paso(app) { const st = estado(app), n = FM.PASOS.length; return { eyebrow: `Paso ${st.paso + 1} de ${n}`, titulo: 'Nuevo despacho', n: st.paso + 1, total: n, atras: st.paso > 0 ? 'atras' : '#/despachos' }; },
   titulo: () => 'Nuevo despacho',
   atras: () => '#/despachos',
   html(app) {
@@ -342,6 +343,8 @@ export const despachoNuevo = {
       st.entregas = Object.fromEntries(c.factura.items.filter(it => (c.pend.get(it.linea)?.pendiente ?? 0) > 0).map(it => [it.linea, FM.filaCambia(FM.filaVacia(), 'cant', FM.numStr(c.pend.get(it.linea).pendiente))]));
       app.render();
     },
+    'qr-dest': app => escanearCampo(app, { tipo: 'rif', alLeer: rif => { const st = estado(app), [t, n] = partirRif(rif); st.destTipo = t; st.destNum = n; st.consulta.dest = null; app.render(); app.s.dpn && estado(app) && document.querySelector('#vista [data-act="consultar-dest"]')?.click(); } }),
+    'qr-cond': app => escanearCampo(app, { tipo: 'cedula', alLeer: ci => { const st = estado(app), [t, n] = partirRif(ci); st.cond.tipo = t; st.cond.num = n; st.consulta.cond = null; app.render(); document.querySelector('#vista [data-act="consultar-cond"]')?.click(); } }),
     'consultar-dest': app => {
       const st = estado(app), r = app.despachos.consultar(FM.armarRif(st.destTipo, st.destNum));
       if (r) { st.destNombre = r.nombre.slice(0, 150); if (r.domicilio && !st.direccion.trim()) st.direccion = r.domicilio.slice(0, 250); st.consulta.dest = { ok: true, msg: 'Datos completados.' }; }

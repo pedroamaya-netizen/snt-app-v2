@@ -6,9 +6,10 @@ const est = (app, tipo, id) => { const k = `${tipo}:${id}`; return (app.s.nota ?
 const factura = (app, id) => { const f = app.store.doc(id); return f && f.tipo === 'FACTURA' ? f : null; };
 
 export const notaCredito = {
-  tab: 'facturar',
+  tab: 'facturar', sinTitulo: true,
   titulo: () => 'Nota de crédito',
   atras: (app, [id]) => `#/doc/${id}`,
+  paso: (app, [id]) => ({ eyebrow: factura(app, id) ? `Factura ${factura(app, id).numero}` : 'Documento fiscal', titulo: 'Nota de crédito', total: 0, atras: `#/doc/${id}` }),
   html(app, [id]) {
     const f = factura(app, id);
     if (!f) return '<div class="card vacio">Factura no encontrada.</div>';
@@ -20,7 +21,7 @@ export const notaCredito = {
       const marcada = s.caso === 'ANULACION' || d.sel;
       const r = marcada ? F.lineaNC(s.caso, i, disp, d) : null;
       return `<div class="linea-item">
-        ${s.caso === 'ANULACION' ? '' : `<label class="interruptor" style="padding:0 0 8px"><span><b>${esc(i.descripcion)}</b></span><input type="checkbox" data-in="sel" data-l="${i.linea}" ${d.sel ? 'checked' : ''}></label>`}
+        ${s.caso === 'ANULACION' ? '' : `<label class="casilla" style="padding:0 0 8px"><input type="checkbox" data-in="sel" data-l="${i.linea}" ${d.sel ? 'checked' : ''}><span><b>${esc(i.descripcion)}</b></span></label>`}
         ${s.caso === 'ANULACION' ? `<div><b>${esc(i.descripcion)}</b></div>` : ''}
         <div class="sub">Facturadas ${i.cantidad} · ${alic(i.alicuota)} · Bs. ${F.fmt(i.precio)} c/u · Disponible: ${disp.cant} u. / Bs. ${F.fmt(disp.base)}${disp.devuelto ? ` · Ya devueltas ${disp.devuelto}` : ''}</div>
         ${s.caso !== 'ANULACION' && d.sel ? `<div class="dos" style="margin-top:8px">
@@ -73,9 +74,10 @@ export const notaCredito = {
 };
 
 export const notaDebito = {
-  tab: 'facturar',
+  tab: 'facturar', sinTitulo: true,
   titulo: () => 'Nota de débito',
   atras: (app, [id]) => `#/doc/${id}`,
+  paso: (app, [id]) => ({ eyebrow: factura(app, id) ? `Factura ${factura(app, id).numero}` : 'Documento fiscal', titulo: 'Nota de débito', total: 0, atras: `#/doc/${id}` }),
   html(app, [id]) {
     const f = factura(app, id);
     if (!f) return '<div class="card vacio">Factura no encontrada.</div>';
@@ -87,10 +89,10 @@ export const notaDebito = {
         ${F.ND_MOTIVOS.map(m => `<button type="button" class="radio-card" data-act="motivo" data-v="${m.value}" aria-pressed="${s.motivoND === m.value}"><b>${esc(m.label)}</b></button>`).join('')}</div>
       <div class="sec">Ítems a ajustar</div>
       ${f.items.map(i => { const d = s.sel[i.linea] ?? {}; return `<div class="linea-item">
-        <label class="interruptor" style="padding:0 0 6px"><span><b>${esc(i.descripcion)}</b></span><input type="checkbox" data-in="sel" data-l="${i.linea}" ${d.sel ? 'checked' : ''}></label>
+        <label class="casilla" style="padding:0 0 6px"><input type="checkbox" data-in="sel" data-l="${i.linea}" ${d.sel ? 'checked' : ''}><span><b>${esc(i.descripcion)}</b></span></label>
         <div class="sub">${alic(i.alicuota)} · Facturado Bs. ${F.fmt(i.monto)} sin IVA</div>
         ${d.sel ? `<label class="campo" style="margin-top:8px"><span>Valor sin IVA (Bs.)</span><input type="text" inputmode="decimal" data-f="v${i.linea}" data-in="valor" data-l="${i.linea}" value="${esc(d.valor ?? '')}" placeholder="0,00"></label>` : ''}</div>`; }).join('')}
-      <label class="interruptor card" style="margin-bottom:12px"><span>Confirmo el motivo y los montos</span><input type="checkbox" data-in="confirmo" ${s.confirmo ? 'checked' : ''}></label>
+      <label class="casilla card" style="margin-bottom:12px"><input type="checkbox" data-in="confirmo" ${s.confirmo ? 'checked' : ''}><span>Confirmo el motivo y los montos</span></label>
       ${s.intento && F.armarNotaDebito({ factura: f, motivo: s.motivoND, sel: s.sel, confirmo: s.confirmo }).error ? `<div class="aviso mal">${esc(F.armarNotaDebito({ factura: f, motivo: s.motivoND, sel: s.sel, confirmo: s.confirmo }).error)}</div>` : ''}
       ${!previa.error ? `<div class="card"><h2>Resultado</h2><div class="fila"><span class="k">Base</span><span class="v num">Bs. ${F.fmt(previa.doc.totales.subtotal)}</span></div>
         <div class="fila"><span class="k">IVA</span><span class="v num">Bs. ${F.fmt(previa.doc.totales.ivaTotal)}</span></div>
