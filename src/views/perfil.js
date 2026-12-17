@@ -33,8 +33,8 @@ export default {
       </div>
       <div class="sec sec-cuenta"><span>Aprende en un minuto</span><button type="button" class="sec-enlace" data-ir="#/videos">Ver todos ${ico('der', 'width="14" height="14"')}</button></div>
       ${carruselVideos()}
-      <div class="sec">Mis empresas</div>
-      ${seccionEmpresas(app)}
+      ${emp ? '' : `<div class="sec">Mis empresas</div>
+      ${seccionEmpresas(app)}`}
       <div class="sec">Administración del perfil</div>
       <div class="grupo">
         ${fila('#/perfil/actualizar', 'lapiz', 'Actualizar información', 'Correo, teléfonos y domicilios')}
@@ -61,6 +61,8 @@ export default {
       <details class="demo-tools">
         <summary>Herramientas de demostración</summary>
         <p class="sub" style="margin:10px 0 8px">Solo para probar. En la app real el tipo de contribuyente lo asigna el SENIAT según el RIF y no se elige.</p>
+        <div class="sub" style="margin:0 0 6px">Simular tipo de cuenta</div>
+        <div class="chips" style="margin-bottom:12px">${[['natural', 'Persona natural'], ['empresa', 'Empresa']].map(([k, n]) => `<button type="button" class="chip" data-act="cuenta-tipo" data-v="${k}" aria-pressed="${(k === 'empresa') === emp}">${n}</button>`).join('')}</div>
         <div class="sub" style="margin:0 0 6px">Simular tipo de contribuyente</div>
         <div class="chips">${Object.entries(F.TIPOS).map(([k, v]) => `<button type="button" class="chip" data-act="tipo" data-v="${k}" aria-pressed="${t === k}">${esc(v.nombre)}</button>`).join('')}</div>
         <div class="acciones" style="margin-top:12px"><button type="button" class="btn linea" data-act="reiniciar-datos">${ico('reiniciar')} Datos de ejemplo</button>
@@ -70,6 +72,7 @@ export default {
   },
   act: {
     salir: app => app.cerrarSesion?.(),
+    'cuenta-tipo': (app, el) => { app.store.setPerfil(el.dataset.v === 'natural' ? { rif: 'V-12345678-3', nombre: 'Mariana Salas' } : { rif: 'J-50123456-7', nombre: 'Comercial Demo, C.A.' }); app.render(); app.toast(el.dataset.v === 'natural' ? 'Simulando una persona natural' : 'Simulando una empresa'); },
     tipo: (app, el) => { app.store.setTipo(el.dataset.v); app.render(); app.toast(`Simulando contribuyente ${F.TIPOS[el.dataset.v].nombre}`); },
     'reiniciar-datos': app => { app.reiniciarTodo({ conDatos: true }); app.toast('Datos de ejemplo restaurados'); app.render(); },
     'reiniciar-vacio': app => { app.reiniciarTodo({ conDatos: false }); app.toast('Demostración reiniciada: la numeración empieza en 00000001'); app.render(); },

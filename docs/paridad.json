@@ -265,7 +265,7 @@
       "muestra": "#/perfil/empresas",
       "web": "/profile/my-companies",
       "estado": "adaptada",
-      "nota": "Segmentos «Mis empresas» y «Solicitudes» (enviadas e invitaciones recibidas, con aceptar o rechazar), como en la versión oficial de rediseño. Por confirmar el contenido exacto de la web."
+      "nota": "Segmentos «Mis empresas» y «Solicitudes» (enviadas e invitaciones recibidas, con aceptar o rechazar), como en la versión oficial de rediseño. Solo para cuentas de persona natural: una empresa no se vincula a otras (decisión del 17/12). Por confirmar el contenido exacto de la web."
     },
     {
       "id": "vincular-empresa",

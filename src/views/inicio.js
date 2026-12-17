@@ -25,7 +25,7 @@ export default {
   sinTitulo: true,
   html(app) {
     const perfil = app.store.perfil, tp = F.TIPOS[perfil.tipo];
-    const cart = app.cartelera.resumen(), nEmpresas = app.cuenta.obtener().empresas.filter(x => x.estado === 'Activa').length;
+    const esEmp = /^[JG]/i.test(perfil.rif ?? ''), cart = app.cartelera.resumen(), nEmpresas = app.cuenta.obtener().empresas.filter(x => x.estado === 'Activa').length;
     const prof = app.store.docs.filter(d => d.tipo === 'PROFORMA' && d.estado !== 'CONVERTIDA').length;
     const dp = app.despachos?.resumen?.() ?? { pendientes: 0 }, cp = app.compras?.resumen?.() ?? { sinRetencion: 0 };
     const ultimos = [...app.store.docs].reverse().slice(0, 3);
@@ -41,7 +41,7 @@ export default {
       <div class="accesos">
         ${acceso('#/rif', 'rif', 'Mi RIF', 'Comprobante y datos')}
         ${acceso('#/estado-cuenta', 'billetera', 'Estado de cuenta', 'Transacciones y compromisos', cart.vencidas ? `<span class="acceso-punto" aria-label="Hay compromisos vencidos"></span>` : '')}
-        ${acceso('#/perfil/empresas', 'edificio', 'Mis empresas', plural(nEmpresas, 'empresa vinculada', 'empresas vinculadas'))}
+        ${esEmp ? acceso('#/perfil/autorizadas', 'perfil', 'Personas autorizadas', `${app.cuenta.obtener().autorizadas.length} con acceso a la empresa`) : acceso('#/perfil/empresas', 'edificio', 'Mis empresas', plural(nEmpresas, 'empresa vinculada', 'empresas vinculadas'))}
         ${acceso('#/facturar', 'factura', 'Facturación electrónica', 'Emite y consulta tus documentos')}
       </div>
       ${pendientes ? `<div class="sec">Pendientes</div><div class="grupo">${pendientes}</div>` : ''}

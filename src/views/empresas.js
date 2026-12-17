@@ -16,12 +16,17 @@ const tarjetaInvitacion = i => `<div class="emp-inv"><div class="emp-inv-cab"><s
   <button type="button" class="btn-texto" data-act="inv-detalle" data-id="${esc(i.id)}">Ver detalle</button>
   <div class="acciones dos"><button type="button" class="btn" data-act="aceptar" data-id="${esc(i.id)}">Aceptar</button><button type="button" class="btn linea" data-act="rechazar" data-id="${esc(i.id)}">Rechazar</button></div></div>`;
 
+const esEmpresa = app => /^[JG]/i.test(app.store.perfil.rif ?? '');
+const soloPersonas = `<div class="card vacio"><b>Solo las personas se vinculan a empresas.</b><br>Una cuenta de empresa no se vincula a otras. Para dar acceso a alguien, invítalo en «Personas autorizadas».</div>
+  <button type="button" class="btn linea" data-ir="#/perfil/autorizadas" style="margin-top:14px">Ir a Personas autorizadas</button>`;
+
 export const perfilEmpresas = {
   tab: 'perfil',
   titulo: () => 'Empresas',
   atras: () => '#/perfil',
   atrasPrevia: true,
   html(app) {
+    if (esEmpresa(app)) return soloPersonas;
     const c = app.cuenta.obtener(), seg = estadoEmp(app).seg, pend = c.empresas.filter(e => e.estado === 'Pendiente');
     const cuenta = c.invitaciones.length;
     const nAct = c.empresas.filter(e => e.estado === 'Activa').length;
@@ -87,6 +92,7 @@ export const vincularEmpresa = {
   atras: () => '#/perfil/empresas',
   paso(app) { const s = sv(app); return s.listo ? { eyebrow: 'Listo', titulo: 'Solicitud enviada', n: 4, total: 4, atras: '#/perfil/empresas' } : { eyebrow: `Paso ${s.paso} de 4`, titulo: 'Vincular otra empresa', n: s.paso, total: 4, atras: s.paso === 1 ? '#/perfil' : 'atras-paso' }; },
   html(app) {
+    if (esEmpresa(app)) return soloPersonas;
     const s = sv(app), c = app.cuenta.obtener();
     if (s.listo) return `<div class="emp-listo"><span class="emp-listo-ic">${ico('check', 'width="30" height="30" stroke-width="2.4"')}</span><h1 class="paso-h">Solicitud enviada</h1>
       <p class="paso-p">La empresa debe aprobar tu acceso. Mientras tanto aparece como «Pendiente» en Solicitudes.</p>
