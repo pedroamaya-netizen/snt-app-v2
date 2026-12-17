@@ -2,10 +2,13 @@
 import { esc, ico, nombrePeriodo, BADGES, fechaCorta, bsNeg, plural } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 
+/* Cifras de la tabla sin el prefijo «Bs.» (va en el encabezado): así caben montos de 13 dígitos en una sola línea. */
+const cifra = n => (n < 0 ? `<span class="neg">− ${F.fmt(Math.abs(n))}</span>` : F.fmt(n));
+
 export const bloqueReporteX = X => `<div class="card"><h2>Reporte X · ${esc(nombrePeriodo(X.periodo))}</h2>
   <p class="sub" style="margin:0 0 6px">Lectura del período: no cierra ni reinicia contadores. El IVA va separado por alícuota.</p>
-  <table class="tabla"><thead><tr><th>Alícuota</th><th class="d">Base</th><th class="d">IVA</th></tr></thead><tbody>
-    ${X.alicuotas.map(a => `<tr><td>${esc(a.etiqueta)}${a.detalle ? `<br><span class="sub">16 %: Bs. ${F.fmt(a.detalle.iva16)} · 15 % adic.: Bs. ${F.fmt(a.detalle.adicional15)}</span>` : ''}</td><td class="d num">${bsNeg(a.base)}</td><td class="d num">${a.clave === 'E' ? '—' : bsNeg(a.iva)}</td></tr>`).join('')}
+  <table class="tabla tabla-x"><thead><tr><th>Alícuota</th><th class="d">Base (Bs.)</th><th class="d">IVA (Bs.)</th></tr></thead><tbody>
+    ${X.alicuotas.map(a => `<tr class="${a.detalle ? 'con-det' : ''}"><td>${esc(a.etiqueta)}</td><td class="d num">${cifra(a.base)}</td><td class="d num">${a.clave === 'E' ? '—' : cifra(a.iva)}</td></tr>${a.detalle ? `<tr class="det"><td colspan="3"><span>16 %: Bs.&nbsp;${F.fmt(a.detalle.iva16)}</span><span>15 % adicional: Bs.&nbsp;${F.fmt(a.detalle.adicional15)}</span></td></tr>` : ''}`).join('')}
   </tbody></table>
   <div class="fila total"><span class="k">IVA del período</span><span class="v num">${bsNeg(X.ivaTotal)}</span></div>
   <div class="fila"><span class="k">Facturas · NC · ND</span><span class="v num">${X.documentos.facturas} · ${X.documentos.notasCredito} · ${X.documentos.notasDebito}</span></div>

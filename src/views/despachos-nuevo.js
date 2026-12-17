@@ -163,8 +163,9 @@ function paso3(app, st, c) {
       ${v.sinPendiente ? '' : '<button type="button" class="btn sec2" data-act="todo-pendiente" style="margin-bottom:12px">Despachar todo lo pendiente</button>'}${c.factura.items.map(it => lineaFactura(st, c, it)).join('')}`;
   } else {
     const aviso = v.modo === 'oculto' ? '<div class="aviso">Un traslado entre almacenes no lleva precios.</div>'
-      : `<label class="interruptor dp-precios"><span>Incluir precios<small class="sub">${v.modo === 'fijo' ? 'En una venta el precio va en todas las líneas: referencial, en bolívares y sin IVA.' : 'Opcional. Apagado: solo descripción, unidad, cantidad y peso.'}</small></span>
-        <input type="checkbox" data-in="precios" ${v.conPrecios ? 'checked' : ''} ${v.modo === 'fijo' ? 'disabled' : ''}></label>`;
+      : v.modo === 'fijo' ? `<div class="dp-precios-fijo"><span>Precios incluidos<small class="sub">En una venta el precio va en todas las líneas: referencial, en bolívares y sin IVA.</small></span><span class="chip-ok">${ico('candado', 'width="12" height="12"')} Obligatorio</span></div>`
+      : `<label class="interruptor dp-precios"><span>Incluir precios<small class="sub">Opcional. Apagado: solo descripción, unidad, cantidad y peso.</small></span>
+        <input type="checkbox" data-in="precios" ${v.conPrecios ? 'checked' : ''}></label>`;
     h = `${aviso}${st.libres.map((_, i) => lineaLibre(st, c, i)).join('')}
       <button type="button" class="btn sec2" data-act="agregar-linea" ${st.libres.length >= FM.MAX_LINEAS ? 'disabled' : ''}>${ico('plus')} Agregar ítem</button>
       ${st.libres.length >= FM.MAX_LINEAS ? `<p class="sub">Un despacho admite hasta ${FM.MAX_LINEAS} líneas.</p>` : ''}`;

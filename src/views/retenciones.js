@@ -162,7 +162,7 @@ function paso0(app, d, E) {
         <label class="campo"><span>Período fiscal</span><select data-f="periodo" data-in="campo" data-k="periodo">${periodos.map(x => `<option value="${x}" ${x === d.periodo ? 'selected' : ''}>${esc(nombrePeriodo(x))}</option>`).join('')}</select></label></div>
       ${d.tipo === 'IVA' ? `<div class="campo"><span class="etq">Porcentaje de retención del IVA</span>${chipsPct(R.PCT_IVA, d.pct, 'pct')}<div class="ayuda">Retiene el 75 % o el 100 % del IVA causado.</div></div>` : ''}</div>
     <div class="card"><h2>Agente de retención</h2><p class="sub" style="margin:-6px 0 8px">Eres tú: el nombre y el RIF vienen de tu perfil.</p>
-      ${filaD('Razón social', esc(p.nombre))}${filaD('RIF', `<span class="rif">${esc(p.rif)}</span>`)}
+      ${filaD('Razón social', esc(p.nombre), 'txt')}${filaD('RIF', `<span class="rif">${esc(p.rif)}</span>`)}
       <div style="margin-top:10px">${campoTxt(E, { f: 'agDom', k: 'agDom', label: 'Domicilio fiscal', value: d.agDom, attrs: 'maxlength="250" autocomplete="street-address"' })}</div></div>`;
 }
 function paso1(app, d, E) {
