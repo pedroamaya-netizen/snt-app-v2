@@ -3,9 +3,9 @@ import { esc, ico, alic } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 
 export default {
-  tab: 'mas',
+  tab: 'servicios',
   titulo: () => 'Catálogo',
-  atras: () => '#/mas',
+  atras: () => '#/servicios',
   html(app) {
     const cs = app.store.catalogo;
     return `<div class="aviso"><b>Sin control de existencias.</b> El catálogo móvil no controla el inventario físico: el stock se administra y sincroniza desde el core. Aquí solo defines nombre, precio y alícuota.</div>

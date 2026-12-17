@@ -4,26 +4,46 @@ import { crearAlmacen } from './lib/store.js';
 import * as F from './lib/fiscal.js';
 import { esc, ico } from './ui.js';
 import inicio from './views/inicio.js';
-import facturar from './views/facturar.js';
+import facturar, { facturarDesdeDespacho } from './views/facturar.js';
 import { emitidas, detalle } from './views/emitidas.js';
 import { notaCredito, notaDebito } from './views/notas.js';
 import libros from './views/libros.js';
 import catalogo from './views/catalogo.js';
 import perfil from './views/perfil.js';
 import rif from './views/rif.js';
-import mas from './views/mas.js';
+import cartelera from './views/cartelera.js';
+import servicios from './views/servicios.js';
+import notificaciones from './views/notificaciones.js';
+import { abrirEscaner } from './views/escaner.js';
+import { crearNotificaciones } from './lib/notificaciones.js';
+import { crearCartelera } from './lib/cartelera.js';
+import login from './views/login.js';
+import { despachos, despachoNuevo, despachoDetalle } from './views/despachos.js';
+import { retenciones, retencionNueva, retencionDetalle } from './views/retenciones.js';
+import { recibidos, recibidoDetalle } from './views/recibidos.js';
+import { crearDespachos } from './lib/despachos.js';
+import { crearRetenciones } from './lib/retenciones.js';
+import { crearCompras } from './lib/compras.js';
 
 const RUTAS = [
-  [/^#\/inicio$/, inicio], [/^#\/facturar$/, facturar], [/^#\/emitidas$/, emitidas], [/^#\/doc\/([^/]+)$/, detalle],
+  [/^#\/inicio$/, inicio], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
   [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
-  [/^#\/perfil$/, perfil], [/^#\/rif$/, rif], [/^#\/mas$/, mas],
+  [/^#\/perfil$/, perfil], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
+  [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
+  [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
+  [/^#\/recibidos$/, recibidos], [/^#\/recibido\/([^/]+)$/, recibidoDetalle],
 ];
 const TABS = [
-  ['inicio', 'Inicio', 'inicio', '#/inicio'], ['facturar', 'Facturar', 'nueva', '#/facturar'], ['emitidas', 'Emitidas', 'lista', '#/emitidas'],
-  ['libros', 'Libros', 'libro', '#/libros'], ['mas', 'Más', 'mas', '#/mas'],
+  ['inicio', 'Inicio', 'inicio', '#/inicio'], ['cartelera', 'Cartelera', 'cartelera', '#/cartelera'], ['facturar', 'Facturar', 'nueva', '#/facturar'],
+  ['servicios', 'Servicios', 'servicios', '#/servicios'], ['perfil', 'Perfil', 'perfil', '#/perfil'],
 ];
+/** Cada vista declara su pestaña; las que no (despachos, retenciones, libros…) cuelgan de «Servicios». */
+const TAB_DE = { ninguna: null, inicio: 'inicio', cartelera: 'cartelera', facturar: 'facturar', perfil: 'perfil' };
 
 const $ = id => document.getElementById(id);
+/** Iniciales de la razón social o del nombre, sin «C.A.», «S.A.», «de»… */
+const iniciales = n => { const p = String(n ?? '').split(/[\s,]+/).filter(w => w && !/^(c\.?a\.?|s\.?a\.?|s\.?r\.?l\.?|de|del|la|el|los|las|y|e)$/i.test(w)); return (Array.from(p[0] ?? '?')[0] + (p[1] ? Array.from(p[1])[0] : '')).toUpperCase(); };
+// Funciones que cada módulo pone en `app` (ver docs/MODULOS.md).
 const store = crearAlmacen();
 let hojaActual = null, toastT = null;
 
@@ -44,9 +64,12 @@ export const app = {
 };
 
 /* ---------- Render ---------- */
+const SESION = 'snt-app.sesion';
+const conSesion = () => { try { return localStorage.getItem(SESION) === '1'; } catch { return true; } };
 function ruta() {
+  if (!conSesion()) return { vista: login, p: [] };
   const h = location.hash || '#/inicio';
-  for (const [re, vista] of RUTAS) { const m = re.exec(h); if (m) return { vista, p: m.slice(1).map(decodeURIComponent) }; }
+  for (const [re, vista] of RUTAS) { const m = re.exec(h); if (m) return { vista, p: m.slice(1).map(x => (x == null ? x : decodeURIComponent(x))) }; }
   return { vista: inicio, p: [] };
 }
 function conservarFoco(fn, cont) {
@@ -55,15 +78,26 @@ function conservarFoco(fn, cont) {
   cont.scrollTop = top;
   if (id) { const n = cont.querySelector(`[data-f="${CSS.escape(id)}"]`); if (n) { n.focus({ preventScroll: true }); try { if (ini != null) n.setSelectionRange(ini, fin); } catch { /* tipo sin selección */ } } }
 }
+/** Pantalla anterior dentro de la app. Los detalles (factura, despacho, retención…) vuelven a donde se vino; los asistentes y la propia pantalla no cuentan. */
+let anterior = null, actual = location.hash;
+const ES_FLUJO = /^#\/(factura\/nueva|despacho\/nuevo|retencion\/nueva|nc\/|nd\/|login)/;
+function atrasDe(vista, p) {
+  const fijo = vista.atras?.(app, p) ?? null;
+  return vista.atrasPrevia && anterior && anterior !== location.hash && !ES_FLUJO.test(anterior) ? anterior : fijo;
+}
 function render() {
   const { vista, p } = ruta();
-  const atras = vista.atras?.(app, p) ?? null, tipo = store.perfil.tipo;
+  const atras = atrasDe(vista, p), tipo = store.perfil.tipo;
+  $('telefono').classList.toggle('completa', !!vista.completa);
+  const nn = app.notificaciones.noLeidas();
   $('cab').innerHTML = (atras
     ? `<button type="button" class="atras" data-ir="${esc(atras)}" aria-label="Volver">${ico('atras')}</button>`
-    : '<span class="logo" aria-hidden="true">s<b>s</b>eniat</span>')
-    + `<button type="button" class="chip-perfil" data-ir="#/perfil" aria-label="Tipo de contribuyente: ${esc(F.TIPOS[tipo].nombre)}">${ico('perfil', 'width="16" height="16"')}${esc(F.TIPOS[tipo].nombre)}</button>`;
+    : '<img class="logo" src="./src/assets/seniat-sintesis-positivo.svg" alt="SENIAT" width="106" height="30">')
+    + `<div class="cab-acc"><button type="button" class="cab-btn" data-act-global="escanear" aria-label="Escanear código QR">${ico('escanear', 'width="22" height="22"')}</button>
+      <button type="button" class="cab-btn" data-ir="#/notificaciones" aria-label="Notificaciones${nn ? `: ${nn} sin leer` : ''}">${ico('campana', 'width="22" height="22"')}${nn ? `<span class="cab-punto">${nn > 9 ? '9+' : nn}</span>` : ''}</button>
+      <button type="button" class="cab-btn avatar" data-ir="#/perfil" aria-label="Perfil de ${esc(store.perfil.nombre)}">${esc(iniciales(store.perfil.nombre))}</button></div>`;
   conservarFoco(() => { $('vista').innerHTML = (vista.sinTitulo ? '' : `<h1 class="pag">${esc(vista.titulo(app, p))}</h1>`) + vista.html(app, p); }, $('vista'));
-  $('tabbar').innerHTML = TABS.map(([k, t, i, h]) => `<button type="button" class="tab" data-ir="${h}" ${vista.tab === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${t}</span></button>`).join('');
+  $('tabbar').innerHTML = TABS.map(([k, t, i, h]) => `<button type="button" class="tab" data-ir="${h}" ${(vista.tab in TAB_DE ? TAB_DE[vista.tab] : 'servicios') === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${t}</span></button>`).join('');
   vista.montar?.(app, p);
 }
 function pintarHoja(conservar = false) {
@@ -80,6 +114,7 @@ tel.addEventListener('click', ev => {
   const ir = ev.target.closest('[data-ir]');
   if (ir) { if (hojaActual) app.cerrarHoja(); location.hash = ir.dataset.ir; if (location.hash === ir.dataset.ir) render(); return; }
   if (ev.target.id === 'velo') return app.cerrarHoja();
+  if (ev.target.closest('[data-act-global="escanear"]')) return abrirEscaner(app);
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   if (el.dataset.act === '__cerrar') return app.cerrarHoja();
@@ -96,9 +131,21 @@ const entrada = ev => {
 tel.addEventListener('input', entrada);
 tel.addEventListener('change', entrada);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && hojaActual) app.cerrarHoja(); });
-window.addEventListener('hashchange', () => { if (hojaActual) app.cerrarHoja(); render(); $('vista').scrollTop = 0; });
+window.addEventListener('hashchange', () => { if (actual !== location.hash) { anterior = actual; actual = location.hash; } if (hojaActual) app.cerrarHoja(); render(); $('vista').scrollTop = 0; });
+// Módulos con su propio almacén local. Cada uno expone resumen() y reiniciar({conDatos}); «Reiniciar» de Perfil los recorre.
+app.iniciarSesion = usuario => { try { localStorage.setItem(SESION, '1'); localStorage.setItem(SESION + '.u', usuario); } catch { /* sin almacenamiento */ } app.s = {}; if (!location.hash || location.hash === '#/') location.hash = '#/inicio'; render(); };
+app.cerrarSesion = () => { try { localStorage.removeItem(SESION); } catch { /* sin almacenamiento */ } app.s = {}; render(); };
+app.facturarDesdeDespacho = d => facturarDesdeDespacho(app, d);
+app.despachos = crearDespachos(app);
+app.retenciones = crearRetenciones(app);
+app.compras = crearCompras(app);
+app.cartelera = crearCartelera(app);
+app.notificaciones = crearNotificaciones(app);
+app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cartelera, app.notificaciones];
+app.reiniciarTodo = ({ conDatos }) => { app.store.reiniciar({ conDatos }); app.modulos().forEach(m => m.reiniciar?.({ conDatos, modo: conDatos === true ? 'demo' : (conDatos || 'vacio') })); app.s = {}; };
 store.subscribe(() => { /* las vistas se repintan en cada acción */ });
 
 if (!location.hash) location.replace('#/inicio');
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('dev')) import('./dev-datos.js').then(m => m.montarSelectorDatos(app));
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

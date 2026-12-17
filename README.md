@@ -34,3 +34,27 @@ npm run bcv   # regenera src/lib/bcv.js desde snt-web (prototype/invoice/react/b
 ## Copia de prueba de diseño (snt-app-prueba)
 Duplicado de `snt-app` para experimentar con la interfaz **sin tocar** el original (`:5210`). Corre en **http://localhost:5300**. No tiene remoto de GitHub.
 Línea visual (referencias Chime/Mobbin; la paleta azul/amarillo de SENIAT se conserva): fondo blanco, título de página grande, cifra protagonista en Inicio, secciones planas con líneas finas, botones y chips en píldora, filas con círculo + chevron, avisos como banners tenues, interruptores tipo iOS y «Seguimiento» en línea de tiempo en el detalle del documento.
+
+## Paridad con snt-web (versión móvil)
+
+**Barra:** Inicio · Cartelera · Facturar · Servicios · Perfil. **Cabecera (siempre):** escáner QR · notificaciones · perfil. Los nombres de los menús son los de la web; la web gana en facturación. El registro vivo está en `docs/paridad.json` y `test/paridad.test.mjs` falla si una ruta de la app no está en él (o al revés). Cada cambio en la web se anota allí en el mismo cambio.
+
+
+Todo lo funcional de snt-web está en esta versión móvil, reorganizado como la app oficial en la barra **Inicio · Cartelera · Facturar · Servicios · Perfil** (la Cartelera fiscal tiene tres segmentos: Por pagar, Calendario y Pagadas; Facturar es el centro de emitidos y recibidos; Servicios agrupa despachos, retenciones, libros y catálogo):
+
+| snt-web | Aquí |
+| --- | --- |
+| Ingreso (sesión simulada) | `#/` sin sesión: cualquier usuario y clave |
+| Inicio, calendario, Contingencia «Próximamente» | Inicio (próximo pago, accesos rápidos, pendientes), Cartelera, Calendario y Servicios |
+| Nueva factura / proforma | `#/facturar`, 3 pasos: cliente V/E/J/G/P con consulta, ítems con moneda BCV, pago mixto multi-divisa, borrador, firma por PIN o simulada, factura desde despacho |
+| Documentos emitidos, notas de crédito/débito | Documentos → Emitidos |
+| Documentos recibidos | Documentos → Recibidos |
+| Órdenes de entrega / Guías de despacho | Despachos (formulario de 5 pasos, anulación con «Deshacer» de 15 s, XML, impresión) |
+| Retenciones IVA (Prov. 0049) e ISLR (Dec. 1.808) | Más → Comprobantes de retención |
+| Libros de compra y venta (Art. 72-75) | Más → Libros (Resumen, Lista, columnas legales, CSV, impresión) |
+| Tipo de contribuyente, RIF, catálogo | Perfil, Tu RIF, Catálogo |
+
+Las reglas de despachos viajan en `src/lib/despacho-core.js`, copia exacta de `prototype/dispatch/dispatch-core.mjs` de snt-web (`npm run despacho` la regenera).
+
+### Datos de prueba (solo en localhost)
+Un selector fijo abajo (en pantallas anchas) cambia el conjunto de datos y lo guarda en la URL: `?datos=demo|extremo|vacio|uno|mil`. «Extremo» usa razones sociales largas, nombres de una letra, cifras de 10 dígitos y descripciones largas. Despachos, retenciones y compras solo se siembran en «demo».

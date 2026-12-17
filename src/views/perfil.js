@@ -3,9 +3,8 @@ import { esc, ico } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 
 export default {
-  tab: 'mas',
+  tab: 'perfil',
   titulo: () => 'Perfil',
-  atras: () => '#/mas',
   html(app) {
     const p = app.store.perfil, t = p.tipo;
     return `<div class="card"><h2>Datos del emisor</h2>
@@ -23,8 +22,9 @@ export default {
         <div class="fila"><span class="k">Tasa BCV USD (${esc(F.BCV_RATES_DATE.split('-').reverse().join('/'))})</span><span class="v num">${esc(F.formatRate(F.rateOf('USD')))}</span></div></div>
       <div class="card"><h2>Demostración</h2>
         <p class="sub" style="margin:0 0 10px">Los datos viven solo en este navegador. Reiniciar borra los documentos y la numeración vuelve a 00000001.</p>
-        <div class="acciones"><button type="button" class="btn linea" data-act="reiniciar-datos">${ico('reiniciar')} Reiniciar con datos de ejemplo</button>
-          <button type="button" class="btn peligro" data-act="reiniciar-vacio">Reiniciar vacío (numeración desde 00000001)</button></div></div>`;
+        <div class="acciones"><button type="button" class="btn linea" data-act="reiniciar-datos">${ico('reiniciar')} Datos de ejemplo</button>
+          <button type="button" class="btn peligro" data-act="reiniciar-vacio">Reiniciar vacío</button></div></div>
+      <button type="button" class="btn linea" data-act="salir" style="margin-top:6px">Cerrar sesión</button>`;
   },
   entrada: {
     nombre: (app, el) => app.store.setPerfil({ nombre: el.value }),
@@ -32,8 +32,9 @@ export default {
     domicilio: (app, el) => app.store.setPerfil({ domicilio: el.value }),
   },
   act: {
+    salir: app => app.cerrarSesion?.(),
     tipo: (app, el) => { app.store.setTipo(el.dataset.v); app.render(); app.toast(`Contribuyente ${F.TIPOS[el.dataset.v].nombre}`); },
-    'reiniciar-datos': app => { app.store.reiniciar({ conDatos: true }); app.s = {}; app.toast('Datos de ejemplo restaurados'); app.render(); },
-    'reiniciar-vacio': app => { app.store.reiniciar({ conDatos: false }); app.s = {}; app.toast('Demostración reiniciada: la numeración empieza en 00000001'); app.render(); },
+    'reiniciar-datos': app => { app.reiniciarTodo({ conDatos: true }); app.toast('Datos de ejemplo restaurados'); app.render(); },
+    'reiniciar-vacio': app => { app.reiniciarTodo({ conDatos: false }); app.toast('Demostración reiniciada: la numeración empieza en 00000001'); app.render(); },
   },
 };

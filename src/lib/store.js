@@ -66,10 +66,10 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
       e.docs = [...e.docs, out];
       return out;
     },
-    emitirFactura(draft, { fecha, tipo } = {}) {
+    emitirFactura(draft, { fecha, tipo, extra } = {}) {
       const ctx = { tipo: tipo ?? e.perfil.tipo }, c = F.calcular(draft, ctx);
       if (c.errores.length) throw new Error(c.errores[0]);
-      const doc = api._asignar({ ...F.construirDocumento(draft, ctx, e.perfil, fecha ?? caracasIso(ahora())), tipo: 'FACTURA' }, fecha);
+      const doc = api._asignar({ ...F.construirDocumento(draft, ctx, e.perfil, fecha ?? caracasIso(ahora())), tipo: 'FACTURA', ...(extra ?? {}) }, fecha);
       guardar(); return doc;
     },
     guardarProforma(draft) {
@@ -106,7 +106,40 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
     },
 
     /* Demostración */
-    reiniciar({ conDatos = false } = {}) { const perfil = e?.perfil; e = vacio(); if (perfil) e.perfil = perfil; e.catalogo = conDatos ? CATALOGO_DEMO.map(x => ({ ...x })) : []; e.sembrado = conDatos; if (conDatos) api._sembrar(); guardar(); },
+    /** conDatos: false (vacío) | true o 'demo' | 'extremo' (peores casos realistas) | 'uno' (un solo documento) | 'mil' (1.000 facturas). */
+    reiniciar({ conDatos = false } = {}) {
+      const perfil = e?.perfil; e = vacio(); if (perfil) e.perfil = perfil;
+      const modo = conDatos === true ? 'demo' : conDatos || null;
+      if (e.perfil?.extremo && modo !== 'extremo') e.perfil = { ...e.perfil, nombre: PERFIL_DEMO.nombre, domicilio: PERFIL_DEMO.domicilio, extremo: undefined };
+      e.catalogo = modo ? CATALOGO_DEMO.map(x => ({ ...x })) : []; e.sembrado = !!modo;
+      if (modo === 'extremo') { api._sembrarExtremo(); } else if (modo === 'uno') { api._sembrarUno(); } else if (modo === 'mil') { api._sembrarMuchos(1000); } else if (modo) api._sembrar();
+      guardar();
+    },
+    _sembrarUno() {
+      const D = F.draftVacio();
+      api._asignar({ ...F.construirDocumento({ ...D, receptor: { rif: 'V-12345678-9', nombre: 'María Pérez', contribuyente: false }, items: [{ key: 1, descripcion: 'Servicio de diseño', cantidad: '1', precio: '300,00', alicuota: 'G', regalo: false }] }, { tipo: e.perfil.tipo }, e.perfil, caracasIso(ahora())), tipo: 'FACTURA' });
+    },
+    /** Peores casos realistas (razón social larga del Registro Mercantil, nombres de una sola letra, ñ y tildes, montos de 9 dígitos, descripciones largas, decimales). */
+    _sembrarExtremo() {
+      e.perfil = { ...e.perfil, extremo: true, nombre: 'Inversiones y Representaciones Internacionales del Centro-Occidente de Venezuela, Sociedad de Responsabilidad Limitada', domicilio: 'Avenida Intercomunal Barquisimeto–Cabudare, Centro Empresarial Torre Norte, piso 14, oficina 14-B, urbanización Los Cardones, Cabudare, municipio Palavecino, estado Lara, Venezuela' };
+      const it = (key, descripcion, cantidad, precio, alicuota, regalo = false) => ({ key, descripcion, cantidad, precio, alicuota, regalo });
+      const cli = (rif, nombre, contribuyente) => ({ rif, nombre, contribuyente });
+      const D = (receptor, items) => ({ ...F.draftVacio(), receptor, items });
+      const fe = d => caracasIso(new Date(Date.UTC(ahora().getUTCFullYear(), ahora().getUTCMonth(), d, 14)));
+      const largo = 'Corporación Internacional de Distribución y Comercialización de Materiales de Oficina, Papelería y Suministros Industriales del Centro-Occidente, C.A.';
+      const f1 = api.emitirFactura(D(cli('J-40123456-7', largo, true), [it(1, 'Resma de papel carta 75 g/m² blanca, caja de 10 paquetes de 500 hojas con certificación FSC y embalaje industrial reforzado', '1250', '1.234.567,89', 'G'), it(2, 'Ñ', '0,125', '9,99', 'E'), it(3, 'Reloj de lujo', '12', '98.765.432,10', 'A')]), { fecha: fe(2), tipo: 'ORDINARIO' });
+      api.emitirFactura(D(cli('V-1234567-8', 'Jo', false), [it(1, 'Servicio', '1', '0,01', 'R')]), { fecha: fe(3), tipo: 'ORDINARIO' });
+      api.emitirFactura(D(cli('E-84567123-0', 'Ñandú Pérez-Niño de la Concepción y Villalobos Hernández', false), [it(1, 'Arroz 1 kg', '3', '3,50', 'E'), it(2, 'Lapicero promocional', '1', '5,00', 'G', true)]), { fecha: fe(4), tipo: 'ORDINARIO' });
+      api.emitirNotaCredito({ facturaId: f1.id, caso: 'DEVOLUCION', motivo: 'Ajuste por devolución parcial de la mercancía despachada en el lote 7 por embalaje dañado durante el transporte terrestre', sel: { 1: { sel: true, cant: '250' } } }, { fecha: fe(5) });
+    },
+    _sembrarMuchos(n) {
+      const nombres = ['Distribuidora Ávila, C.A.', 'María Pérez', 'Joyería Caracas, C.A.', 'Papelería Central, C.A.', 'Consumidor final'];
+      const base = Date.UTC(ahora().getUTCFullYear(), ahora().getUTCMonth(), 1, 14);
+      for (let i = 0; i < n; i++) {
+        const d = { ...F.draftVacio(), receptor: { rif: i % 2 ? 'J-40123456-7' : 'V-12345678-9', nombre: nombres[i % nombres.length], contribuyente: !!(i % 2) }, items: [{ key: 1, descripcion: 'Resma de papel carta', cantidad: String(1 + (i % 9)), precio: '25,00', alicuota: i % 5 ? 'G' : 'E', regalo: false }] };
+        api._asignar({ ...F.construirDocumento(d, { tipo: e.perfil.tipo }, e.perfil, caracasIso(new Date(base + (i % 28) * 864e5))), tipo: 'FACTURA' }, caracasIso(new Date(base + (i % 28) * 864e5 + i * 1000)));
+      }
+    },
     _sembrar() {
       const hoy = ahora(), dia = d => caracasIso(new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), Math.min(d, hoy.getUTCDate() || 1), 14, 0, 0)));
       const it = (key, descripcion, cantidad, precio, alicuota, regalo = false) => ({ key, descripcion, cantidad, precio, alicuota, regalo });

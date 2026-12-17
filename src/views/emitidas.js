@@ -1,5 +1,5 @@
 /* Facturas emitidas (lista con filtros) y detalle imprimible con acceso a notas de crédito/débito. */
-import { esc, ico, bs, bsNeg, alic, fechaCorta, hora, BADGES, estadoBadge, TITULO_DOC } from '../ui.js';
+import { esc, ico, bs, bsNeg, alic, fechaCorta, hora, BADGES, estadoBadge, TITULO_DOC, segmentoDocs } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 
 const FILTROS = [['TODOS', 'Todos'], ['FACTURA', 'Facturas'], ['NOTAS', 'Notas'], ['PROFORMA', 'Proformas']];
@@ -8,13 +8,13 @@ const coincide = (d, f) => f === 'TODOS' || (f === 'NOTAS' ? d.tipo === 'NOTA_CR
 const signo = d => (d.tipo === 'NOTA_CREDITO' ? -1 : 1);
 
 export const emitidas = {
-  tab: 'emitidas',
-  titulo: () => 'Documentos emitidos',
+  tab: 'facturar',
+  titulo: () => 'Facturar',
   html(app) {
     const s = est(app), q = s.q.trim().toLowerCase();
     const docs = [...app.store.docs].reverse().filter(d => coincide(d, s.filtro)
       && (!q || [d.numero, d.numeroControl, d.receptor.nombre, d.receptor.rif].some(x => String(x ?? '').toLowerCase().includes(q))));
-    return `<label class="campo"><input type="search" data-f="q" data-in="q" value="${esc(s.q)}" placeholder="Buscar por número, cliente o RIF" aria-label="Buscar documentos"></label>
+    return `<div class="cta-hub"><button type="button" class="btn" data-act="nueva" data-tipo="FACTURA">Nueva factura</button><button type="button" class="btn sec2" data-act="nueva" data-tipo="PROFORMA">Proforma</button></div>${segmentoDocs('emitidos')}<label class="campo" style="margin-top:14px"><input type="search" data-f="q" data-in="q" value="${esc(s.q)}" placeholder="Buscar por número, cliente o RIF" aria-label="Buscar documentos"></label>
       <div class="chips" style="margin-bottom:12px">${FILTROS.map(([k, t]) => `<button type="button" class="chip" data-act="filtro" data-v="${k}" aria-pressed="${s.filtro === k}">${t}</button>`).join('')}</div>
       ${docs.length ? docs.map(d => `<button type="button" class="item-doc" data-ir="#/doc/${d.id}">
         <span class="t">${esc(d.receptor.nombre)}</span><span class="m num">${bsNeg(signo(d) * d.totales.totalPagar)}</span>
@@ -22,7 +22,10 @@ export const emitidas = {
         : '<div class="card vacio">No hay documentos que coincidan.</div>'}`;
   },
   entrada: { q: (app, el) => { est(app).q = el.value; app.render(); } },
-  act: { filtro: (app, el) => { est(app).filtro = el.dataset.v; app.render(); } },
+  act: {
+    filtro: (app, el) => { est(app).filtro = el.dataset.v; app.render(); },
+    nueva: (app, el) => { app.s.fact = null; app.s.tipoInicial = el.dataset.tipo; app.ir('#/factura/nueva'); },
+  },
 };
 
 function tablaItems(d) {
@@ -72,9 +75,10 @@ function lineaTiempo(app, d) {
 }
 
 export const detalle = {
-  tab: 'emitidas',
+  tab: 'facturar',
+  atrasPrevia: true,
   titulo: (app, [id]) => { const d = app.store.doc(id); return d ? `${TITULO_DOC[d.tipo]} ${d.numero}` : 'Documento'; },
-  atras: () => '#/emitidas',
+  atras: () => '#/facturar',
   html(app, [id]) {
     const d = app.store.doc(id);
     if (!d) return '<div class="card vacio">No se encontró el documento.</div>';
@@ -85,12 +89,14 @@ export const detalle = {
           <div class="sub">${fechaCorta(d.fechaEmision)} ${hora(d.fechaEmision)}</div></div><div>${estadoBadge(d)}</div></div>
         <div class="sub"><b>${esc(d.emisor.nombre)}</b><br>RIF <span class="rif">${esc(d.emisor.rif)}</span> · ${esc(d.emisor.domicilio ?? '')}</div><hr class="sep">
         <div class="sub"><b>Cliente:</b> ${esc(d.receptor.nombre)}<br>RIF <span class="rif">${esc(d.receptor.rif)}</span> · ${d.receptor.contribuyente ? 'Contribuyente' : 'No contribuyente'}</div>
+        ${d.refDespacho ? `<div class="aviso"><b>Ref. ${esc(d.refDespacho.etiqueta)} Nº ${esc(d.refDespacho.numero)}</b> de fecha ${fechaCorta(String(d.refDespacho.fecha).slice(0, 10))}. Esta factura ampara ese traslado.</div>` : ''}
         ${d.referencia ? `<div class="aviso">Afecta la factura N.º <b class="nro">${esc(d.referencia.numero)}</b> del ${fechaCorta(d.referencia.fecha)} (control ${esc(d.referencia.numeroControl)}).${d.motivo ? `<br>Motivo: ${esc(d.motivo)}` : ''}</div>` : ''}
         <hr class="sep">${tablaItems(d)}<hr class="sep">${totalesHtml(d)}
-        ${d.pago && d.pago.divisaMonto > 0 ? `<div class="sub" style="margin-top:6px">Pagado: Bs. ${F.fmt(d.pago.bs)} en bolívares + ${F.fmt(d.pago.divisaMonto)} ${esc(d.pago.divisa)} (Bs. ${F.fmt(d.pago.divisaBs)}).</div>` : ''}
+        ${d.pago && d.pago.divisaMonto > 0 ? `<div class="sub" style="margin-top:6px">Pagado: Bs. ${F.fmt(d.pago.bs)} en bolívares + ${d.pago.lineas && d.pago.lineas.length > 1 ? d.pago.lineas.map(l => `${F.fmt(l.monto)} ${esc(l.divisa)}`).join(' + ') + ` (Bs. ${F.fmt(d.pago.divisaBs)})` : `${F.fmt(d.pago.divisaMonto)} ${esc(d.pago.divisa)} (Bs. ${F.fmt(d.pago.divisaBs)})`}.</div>` : ''}
         ${d.leyendas.filter(l => l.startsWith('CONTRIBUYENTE FORMAL')).map(l => `<div class="leyenda formal">${esc(l)}</div>`).join('')}
         ${d.tipo !== 'PROFORMA' ? `<div class="leyenda">${esc(F.leyendaDivisasDoc(d))}</div>` : '<div class="leyenda">Proforma: documento sin valor fiscal.</div>'}
         <div class="leyenda">${esc(F.leyendaNorma())}</div>
+        ${d.firma ? `<div class="leyenda">Firmado ${d.firma.metodo === 'PIN' ? 'con PIN' : 'desde la app'} · ${esc(d.firma.certificado)} · ${fechaCorta(String(d.firma.fecha).slice(0, 10))}.</div>` : ''}
         ${d.estado === 'ANULADO' ? '<div class="aviso mal"><b>Factura anulada</b> por nota de crédito.</div>' : ''}
       </div>
       ${lineaTiempo(app, d)}

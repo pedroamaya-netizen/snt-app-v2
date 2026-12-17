@@ -1,0 +1,34 @@
+{
+  "_leeme": "Registro de paridad web <-> app móvil. Una fila por pantalla de la app. estado: igual | adaptada | solo-app | pendiente | quitada-en-web. 'web' vacío = ruta de la web por confirmar (no se inventa). 'muestra' es una ruta de ejemplo para la prueba test/paridad.test.mjs. Al agregar o quitar algo en la web, se anota aquí en el mismo cambio.",
+  "funciones": [
+    { "id": "inicio",        "app": "Inicio",                          "muestra": "#/inicio",              "web": "Inicio (tarjeta del mes, próxima obligación)", "estado": "adaptada", "nota": "El móvil unifica pagos, despachos, proformas y compras pendientes en una sola pantalla." },
+    { "id": "cartelera",     "app": "Cartelera fiscal · Por pagar",    "muestra": "#/cartelera",           "web": "", "estado": "adaptada", "nota": "Modelo de la app oficial (porPagar, prioridad, vencidas)." },
+    { "id": "calendario",    "app": "Cartelera fiscal · Calendario",   "muestra": "#/cartelera/calendario","web": "Tu RIF y calendario", "estado": "adaptada", "nota": "Fechas referenciales de IVA e ISLR; el calendario oficial por terminal lo publica el SENIAT." },
+    { "id": "pagadas",       "app": "Cartelera fiscal · Pagadas",      "muestra": "#/cartelera/pagadas",   "web": "", "estado": "solo-app", "nota": "Pagos y declaraciones de los últimos 30 días." },
+    { "id": "facturar-hub",  "app": "Facturar (emitidos / proformas)", "muestra": "#/facturar",            "web": "/invoicing/issued", "estado": "adaptada", "nota": "Pestaña propia: botón Nueva factura + lista." },
+    { "id": "factura-nueva", "app": "Nueva factura / Proforma",        "muestra": "#/factura/nueva",       "web": "Nueva factura", "estado": "igual", "nota": "3 pasos; precios siempre sin IVA; «Otro ítem»; pago mixto multi-divisa." },
+    { "id": "documento",     "app": "Detalle de factura/nota",         "muestra": "#/doc/1",               "web": "/invoicing/issued?documento=…", "estado": "igual" },
+    { "id": "nc",            "app": "Nota de crédito",                 "muestra": "#/nc/1",                "web": "Detalle del documento → Nota", "estado": "igual" },
+    { "id": "nd",            "app": "Nota de débito",                  "muestra": "#/nd/1",                "web": "Detalle del documento → Nota", "estado": "igual" },
+    { "id": "recibidos",     "app": "Documentos recibidos",            "muestra": "#/recibidos",           "web": "/invoicing/received", "estado": "igual" },
+    { "id": "recibido",      "app": "Detalle de documento recibido",   "muestra": "#/recibido/1",          "web": "/invoicing/received", "estado": "igual" },
+    { "id": "despachos",     "app": "Órdenes y guías de despacho",     "muestra": "#/despachos",           "web": "/invoicing/issued?despacho=lista", "estado": "igual" },
+    { "id": "despacho-nuevo","app": "Nueva orden o guía",              "muestra": "#/despacho/nuevo",      "web": "/invoicing/issued?despacho=lista", "estado": "igual" },
+    { "id": "despacho",      "app": "Detalle de orden o guía",         "muestra": "#/despacho/1",          "web": "/invoicing/issued?despacho=lista", "estado": "igual", "nota": "La tarjeta «Despacho de la mercancía» en la factura se quitó en la web (punto 13, 16/12); aquí se llega desde Despachos." },
+    { "id": "retenciones",   "app": "Comprobantes de retención",       "muestra": "#/retenciones",         "web": "/invoicing/received?retencion=lista", "estado": "igual" },
+    { "id": "retencion-nueva","app": "Nueva retención",                "muestra": "#/retencion/nueva",     "web": "/invoicing/received?retencion=lista", "estado": "igual" },
+    { "id": "retencion",     "app": "Detalle de retención",            "muestra": "#/retencion/1",         "web": "/invoicing/received?retencion=lista", "estado": "igual" },
+    { "id": "libros",        "app": "Libros de compra y venta",        "muestra": "#/libros",              "web": "/invoicing/books/purchases", "estado": "igual" },
+    { "id": "catalogo",      "app": "Catálogo",                        "muestra": "#/catalogo",            "web": "", "estado": "igual" },
+    { "id": "rif",           "app": "Mi RIF",                          "muestra": "#/rif",                 "web": "", "estado": "igual" },
+    { "id": "servicios",     "app": "Servicios",                       "muestra": "#/servicios",           "web": "Menú lateral", "estado": "adaptada", "nota": "El menú lateral de la web se vuelve una lista agrupada." },
+    { "id": "perfil",        "app": "Perfil",                          "muestra": "#/perfil",              "web": "Menú de la cuenta", "estado": "adaptada", "nota": "Incluye tipo de contribuyente y datos de demostración." },
+    { "id": "notificaciones","app": "Notificaciones",                  "muestra": "#/notificaciones",      "web": "", "estado": "solo-app", "nota": "Ventaja móvil: avisos de pagos y pendientes." },
+    { "id": "escaner",       "app": "Escáner QR (hoja de la cabecera)","muestra": null,                    "web": "", "estado": "solo-app", "nota": "Ventaja móvil. Simulado: sin cámara." }
+  ],
+  "quitadas_en_web": [
+    { "id": "mis-perfiles", "que": "Mis perfiles de facturación (menú y botón en Nueva factura)", "cuando": "2026-12-16", "en_app": "no existe" },
+    { "id": "tarjeta-despacho-factura", "que": "Tarjeta «Despacho de la mercancía» en el detalle de la factura", "cuando": "2026-12-16", "en_app": "no existe" }
+  ],
+  "proximamente": [ { "id": "contingencia", "que": "Contingencia", "en_web": "deshabilitado «Próximamente»", "en_app": "deshabilitado «Próximamente»" } ]
+}

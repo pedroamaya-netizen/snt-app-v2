@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/",
-    "bcv": "node scripts/generar-bcv.mjs"
+    "bcv": "node scripts/generar-bcv.mjs",
+    "despacho": "node scripts/generar-despacho.mjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

@@ -6,7 +6,7 @@ const est = (app, tipo, id) => { const k = `${tipo}:${id}`; return (app.s.nota ?
 const factura = (app, id) => { const f = app.store.doc(id); return f && f.tipo === 'FACTURA' ? f : null; };
 
 export const notaCredito = {
-  tab: 'emitidas',
+  tab: 'facturar',
   titulo: () => 'Nota de crédito',
   atras: (app, [id]) => `#/doc/${id}`,
   html(app, [id]) {
@@ -73,7 +73,7 @@ export const notaCredito = {
 };
 
 export const notaDebito = {
-  tab: 'emitidas',
+  tab: 'facturar',
   titulo: () => 'Nota de débito',
   atras: (app, [id]) => `#/doc/${id}`,
   html(app, [id]) {

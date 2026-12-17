@@ -19,6 +19,11 @@ const P = {
   libro: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   mas: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   atras: '<path d="M15 5l-7 7 7 7"/>',
+  escanear: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12h8"/>',
+  campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
+  cartelera: '<path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4M8 9h8M8 12h5"/>',
+  servicios: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  camion: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19.5a1.5 1.5 0 1 0 0-.01M17 19.5a1.5 1.5 0 1 0 0-.01"/>',
   der: '<path d="M9 5l7 7-7 7"/>',
   abajo: '<path d="M5 9l7 7 7-7"/>',
   cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -49,3 +54,11 @@ export const TITULO_DOC = { FACTURA: 'Factura', NOTA_CREDITO: 'Nota de crédito'
 
 /** Texto de alícuota para pantalla: sin «31 %» ni marcas (R)/(A). */
 export const alic = a => F.etiquetaAlicuota(a);
+
+/** Selector Emitidos | Recibidos que comparten las dos listas de documentos. */
+export const segmentoDocs = activo => `<div class="segmento seg-docs" role="group" aria-label="Documentos">
+  <button type="button" data-ir="#/facturar" aria-pressed="${activo === 'emitidos'}">Emitidos</button>
+  <button type="button" data-ir="#/recibidos" aria-pressed="${activo === 'recibidos'}">Recibidos</button></div>`;
+
+/** «1 factura» / «3 facturas». */
+export const plural = (n, uno, otros) => `${n === 1 ? '1' : new Intl.NumberFormat('es-VE').format(n)} ${n === 1 ? uno : otros}`;
