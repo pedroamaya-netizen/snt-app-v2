@@ -100,7 +100,7 @@ function render() {
   const { vista, p } = ruta();
   const atras = atrasDe(vista, p), tipo = store.perfil.tipo, paso = vista.paso?.(app, p);
   $('telefono').classList.toggle('completa', !!vista.completa);
-  $('telefono').classList.toggle('entrada', !!vista.entrada);
+  $('telefono').classList.toggle('entrada', !!vista.esEntrada);   // (no confundir con vista.entrada: los manejadores de campos)
   $('telefono').classList.toggle('paso', !!paso);
   $('cab').classList.toggle('paso-cab', !!paso);
   const nn = app.notificaciones.noLeidas();

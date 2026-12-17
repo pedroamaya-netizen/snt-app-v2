@@ -53,7 +53,7 @@ function saldoNC(app, f) {
   const pct = c.baseFactura ? Math.min(100, Math.round(c.acreditado / c.baseFactura * 100)) : 0;
   return `<div class="card"><h2>Notas de crédito aplicadas</h2>
     ${c.notas.map(n => `<button type="button" class="item-doc" style="box-shadow:none;background:var(--gris-50)" data-ir="#/doc/${n.id}"><span class="t">${esc(n.numero)} · ${esc(F.NC_CASOS.find(x => x.value === n.tipoAjuste)?.label ?? '')}</span><span class="m num neg">− Bs. ${F.fmt(n.totales.totalPagar)}</span><span class="s">${fechaCorta(n.fechaEmision)}</span></button>`).join('')}
-    <div class="fila"><span class="k">Base acreditada</span><span class="v num">Bs. ${F.fmt(c.acreditado)} de Bs. ${F.fmt(c.baseFactura)}</span></div>
+    <div class="fila"><span class="k">Base acreditada</span><span class="v num txt">Bs. ${F.fmt(c.acreditado)} de Bs. ${F.fmt(c.baseFactura)}</span></div>
     <div class="barra-saldo"><i style="width:${pct}%"></i></div>
     <div class="fila"><span class="k">Saldo por acreditar</span><span class="v num">Bs. ${F.fmt(c.saldo)}</span></div></div>`;
 }

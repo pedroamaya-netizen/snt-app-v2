@@ -64,7 +64,7 @@ const estado = app => (app.s.login ??= { paso: 'bienvenida', usuario: '', clave:
 const entrar = (app, usuario) => { const d = estado(app).destino; if (d) location.hash = d; app.iniciarSesion(usuario); };
 
 export default {
-  tab: null, completa: true, entrada: true, sinTitulo: true,
+  tab: null, completa: true, esEntrada: true, sinTitulo: true,
   titulo: () => 'Ingresar',
   html(app) {
     const s = estado(app);
