@@ -13,7 +13,7 @@ npm run bcv   # regenera src/lib/bcv.js desde snt-web (prototype/invoice/react/b
 - **Nueva factura / proforma**: montos congelados en Bs.; equivalente en divisas (tasa BCV) solo como leyenda informativa; alícuotas `Exento`, `8 %`, `16 %`, `16 % + 15 % adicional` (nunca «31 %» ni (R)/(A)); recomendador de alícuota por tipo de bien y umbral en UT; promociones/regalos (bien a precio normal con su IVA + línea negativa que baja el total sin reducir el IVA); pago mixto Bs + divisas con **IGTF 3 % solo para Contribuyente Especial y solo sobre la parte en divisas**; Contribuyente Formal sin IVA y con su leyenda legal; numeración desde `00000001`; solo se citan las Providencias 00071 y 000102.
 - **Emitidas**: detalle imprimible/compartible, **notas de crédito** (Devolución / Anulación / Error en el precio, descuentos posteriores bloqueados, cantidades exactas, varias parciales hasta agotar el saldo, motivo «Ajuste» por defecto) y **notas de débito** (valor sin IVA por ítem).
 - **Inicio / Libros**: Reporte X del mes con el IVA por alícuota (16 %, 15 % adicional, 8 %, exento); Libro de Ventas con pestañas Resumen · Contribuyentes · No contribuyentes (ND suma, NC resta, columnas IVA 16 % e IVA 15 % adicional).
-- **Catálogo** (sin control de existencias: lo sincroniza el core), **Perfil** (tipo de contribuyente en tiempo real), **Tu RIF** (Copiar → Copiado ✓, comprobante imprimible/compartible, calendario de obligaciones por terminal).
+- **Catálogo** (sin control de existencias: lo sincroniza el core), **Perfil** (tipo de contribuyente en tiempo real), **Datos personales y RIF** (credencial del RIF, Copiar → Copiado ✓, comprobante imprimible/compartible, Actualizar RIF en 3 pasos).
 
 ## Estructura
 | Ruta | Contenido |

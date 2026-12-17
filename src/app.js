@@ -12,7 +12,7 @@ import catalogo from './views/catalogo.js';
 import perfil, { perfilEditar, perfilDomicilio, perfilSesiones, perfilBiometria, perfilNotificaciones, perfilEmpresas, perfilAutorizadas } from './views/perfil.js';
 import { ayuda, soporte, oficinas, privacidad } from './views/ayuda.js';
 import { crearCuenta } from './lib/cuenta.js';
-import rif from './views/rif.js';
+import rif, { rifActualizar } from './views/rif.js';
 import cartelera from './views/cartelera.js';
 import servicios from './views/servicios.js';
 import notificaciones from './views/notificaciones.js';
@@ -31,7 +31,7 @@ import { crearCompras } from './lib/compras.js';
 const RUTAS = [
   [/^#\/inicio$/, inicio], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
   [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
-  [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
+  [/^#\/rif\/actualizar$/, rifActualizar], [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
   [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
   [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
   [/^#\/recibidos$/, recibidos], [/^#\/recibido\/([^/]+)$/, recibidoDetalle],
@@ -81,7 +81,7 @@ function conservarFoco(fn, cont) {
 }
 /** Pantalla anterior dentro de la app. Los detalles (factura, despacho, retención…) vuelven a donde se vino; los asistentes y la propia pantalla no cuentan. */
 let anterior = null, actual = location.hash;
-const ES_FLUJO = /^#\/(factura\/nueva|despacho\/nuevo|retencion\/nueva|nc\/|nd\/|login)/;
+const ES_FLUJO = /^#\/(rif\/actualizar|factura\/nueva|despacho\/nuevo|retencion\/nueva|nc\/|nd\/|login)/;
 function atrasDe(vista, p) {
   const fijo = vista.atras?.(app, p) ?? null;
   return vista.atrasPrevia && anterior && anterior !== location.hash && !ES_FLUJO.test(anterior) ? anterior : fijo;

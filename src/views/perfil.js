@@ -124,7 +124,8 @@ export const perfilDomicilio = {
     const p = app.store.perfil, dirs = app.cuenta.obtener().direcciones;
     return `<div class="sec" style="margin-top:6px">Domicilio fiscal</div>
       <div class="card"><div style="font-weight:600">${esc(p.domicilio)}</div>
-        <div class="ayuda">El domicilio fiscal es el que consta en tu RIF. Se cambia actualizando el RIF, no desde aquí.</div></div>
+        <div class="ayuda">El domicilio fiscal es el que consta en tu RIF. Se cambia actualizando el RIF, no desde aquí.</div>
+        <button type="button" class="btn chico linea" data-ir="#/rif/actualizar" style="margin-top:10px">${ico('lapiz')} Actualizar RIF</button></div>
       <div class="sec">Otras direcciones</div>
       ${dirs.length ? `<div class="grupo">${dirs.map(d => `<div class="menu-fila dir"><span class="ic">${ico('ubicacion')}</span><span><b>${esc(d.tipo)}</b><span class="sub">${esc(d.texto)}</span></span>
         <button type="button" class="btn-ic chico" data-act="editar" data-id="${esc(d.id)}" aria-label="Editar ${esc(d.tipo)}">${ico('lapiz', 'width="18" height="18"')}</button>

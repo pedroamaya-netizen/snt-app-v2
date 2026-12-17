@@ -143,10 +143,19 @@
     },
     {
       "id": "rif",
-      "app": "Datos personales y RIF (comprobante)",
+      "app": "Datos personales y RIF (credencial y comprobante)",
       "muestra": "#/rif",
       "web": "",
-      "estado": "igual"
+      "estado": "adaptada",
+      "nota": "La credencial (panel azul con las tres S del logo, RIF sin guiones, fecha de emisión) replica la de la app oficial. La web aún no tiene ruta registrada."
+    },
+    {
+      "id": "rif-actualizar",
+      "app": "Actualizar RIF (3 pasos: datos actuales, modificaciones, confirmación)",
+      "muestra": "#/rif/actualizar",
+      "web": "",
+      "estado": "solo-app",
+      "nota": "Flujo de la app oficial (/perfil/rif/actualizar). Solo cambia el domicilio fiscal; la escritura es inmediata. Con sesión de empresa requiere el permiso de administrar los datos de la empresa (en la demo no se simula). Por confirmar si la web ofrece el mismo flujo."
     },
     {
       "id": "servicios",
