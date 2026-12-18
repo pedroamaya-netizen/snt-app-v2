@@ -170,5 +170,5 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearc
 const sinSplash = new URLSearchParams(location.search).has('datos') || new URLSearchParams(location.search).has('sinsplash');
 if (sinSplash) saltarIntro();
 render();
-if (!sinSplash && conSesion()) mostrarSplash($('telefono'));
+if (!sinSplash) mostrarSplash($('telefono'));   // «La puerta»: sobre el Inicio o sobre la bienvenida
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

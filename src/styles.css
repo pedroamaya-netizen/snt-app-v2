@@ -891,10 +891,8 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 /* ---- Entrada: bienvenida, ingreso con rostro y «Preparando tu inicio» ---- */
 .telefono.entrada .vista { padding: 0; overflow: hidden; position: relative; scroll-behavior: auto; }
 .telefono.entrada .ent-clave { height: 100%; overflow-y: auto; padding: 24px 22px 28px; background: #fff; }
-.ent, .ent-splash { color: #fff; background: radial-gradient(90% 60% at 50% 46%, #2C62CC 0%, #2149A8 52%, #1A3A8C 100%); }
+.ent { color: #fff; background: radial-gradient(90% 60% at 50% 46%, #2C62CC 0%, #2149A8 52%, #1A3A8C 100%); }
 .ent { position: relative; height: 100%; overflow: hidden; }
-.ent-splash { position: absolute; inset: 0; z-index: 95; transition: opacity .3s ease-out; }
-.ent-splash.sale { opacity: 0; }
 .ent-logo { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; transition: transform .6s cubic-bezier(.32, .72, 0, 1); }
 .ent-s { width: 168px; height: auto; overflow: visible; }
 .ent-pal { width: 214px; height: auto; margin-top: 2px; }
@@ -914,11 +912,12 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 .ent-bienvenida.rapida .ent-hoja { transition: none; }
 .ent-ingresar { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--marca-btn, #1A1F53); }
 .ent-sec { margin: 20px 0 10px; font-size: 14px; font-weight: 500; color: var(--gris-600); }
-.ent-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ent-acc button { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 0 14px; border: 0; border-radius: 18px; background: #fff; text-align: left; color: var(--azul-900); box-shadow: 0 1px 3px rgba(15, 42, 94, .06); }
-.ent-acc button b { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.15; }
-.ent-acc button svg:last-child { flex: none; color: var(--gris-400); }
-.ent-acc button:active { transform: scale(.98); }
+/* Los accesos rápidos de la entrada usan los mismos mosaicos (.acceso) del Inicio. */
+.ent-acc { gap: 10px; }
+.ent-acc .acceso { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 16px; }
+.ent-acc .acceso-ic { display: grid; flex: none; }
+.ent-acc .acceso-ic svg { stroke-width: 1.5; }   /* trazo más fino que el de los mosaicos del Inicio */
+.ent-acc .acceso-t { align-self: auto; }
 .ent-ver { margin: 16px 0 0; text-align: center; font-size: 13.5px; color: var(--gris-600); }
 /* Ingreso con rostro */
 .ent-ingreso { background: linear-gradient(180deg, #131E5C 0%, #1B3585 55%, #2347A4 100%); }
@@ -944,3 +943,17 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
   .ent-logo, .ent-hoja { transition: none; }
 }
 @keyframes ent-fundido { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- Splash «La puerta» (2,6 s): 0,6 s de azul · entra el logo · a 1,34 s la cubierta se agranda y deja una ventana con la forma de las S ---- */
+.puerta { position: absolute; inset: 0; z-index: 95; overflow: hidden; border-radius: inherit; }
+.puerta-svg { display: block; overflow: hidden; }
+.pu-cubierta { animation: pu-abre 1.26s 1.34s cubic-bezier(.5, 0, .75, .25) both; }
+.pu-logo { animation: pu-sale .28s 1.34s ease-out both; }
+.pu-sg { transform-origin: 67px 38px; animation: pu-s .7s .6s cubic-bezier(.23, 1, .32, 1) both; }
+.pu-letra { transform-box: fill-box; animation: pu-letra .55s calc(.86s + var(--i) * 45ms) cubic-bezier(.23, 1, .32, 1) both; }
+.pu-estrella { transform-box: fill-box; transform-origin: center; animation: pu-estrella .5s calc(1s + var(--i) * 60ms) cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes pu-s { from { opacity: 0; filter: blur(7.5px); transform: translateY(17px) scale(.88); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes pu-letra { from { opacity: 0; transform: translateY(80px); } to { opacity: 1; transform: none; } }
+@keyframes pu-estrella { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes pu-abre { 0% { transform: scale(1); } 10% { transform: scale(.9); } 100% { transform: scale(34); } }
+@keyframes pu-sale { to { opacity: 0; } }

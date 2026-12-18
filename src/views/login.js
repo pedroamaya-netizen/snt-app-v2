@@ -1,7 +1,7 @@
 /* Entrada de la app, como la oficial: bienvenida animada (S + «seniat» + lema) → «Ingresar» con rostro → «Preparando tu inicio» → Inicio.
  * Demostración: acepta cualquier rostro, usuario y clave; no usa la cámara ni envía nada a un servidor. */
 import { esc, ico } from '../ui.js';
-import { logoS, logoPalabra } from '../lib/logo.js';
+import { logoS, logoPalabra, logoPuerta } from '../lib/logo.js';
 import { confirmarConRostro } from './rostro.js';
 
 const USUARIO = 'snt-app.sesion.u';
@@ -15,12 +15,26 @@ const logo = clase => `<div class="ent-logo ${clase}">${logoS('ent-s', 'l')}${lo
 let introHecha = false;
 export const saltarIntro = () => { introHecha = true; };
 
-/** Pantalla de arranque con sesión abierta: solo el logo animado, que se desvanece sobre el Inicio. */
+/** Splash «La puerta» (como la app oficial): 0,6 s de azul liso → entran las S, «seniat» letra por letra y 8 estrellas → a 1,34 s la
+ * cubierta azul se encoge y se agranda hasta 34 veces, dejando una ventana con la forma de las tres S por la que se ve la app (ya lista
+ * detrás, asentándose de 1,08 a 1). Con «reducir movimiento» no hay puerta. Dura 2,6 s. La animación visual está en styles.css (.pu-*). */
 export function mostrarSplash(raiz) {
+  introHecha = true;                       // la bienvenida de abajo ya queda armada: la puerta es su presentación
+  if (reducido()) return;
+  const w = raiz.clientWidth, h = raiz.clientHeight;
   const velo = document.createElement('div');
-  velo.className = 'ent-splash'; velo.innerHTML = logo('intro'); velo.setAttribute('aria-hidden', 'true');
-  raiz.append(velo); introHecha = true;
-  setTimeout(() => { velo.classList.add('sale'); setTimeout(() => velo.remove(), reducido() ? 0 : 320); }, reducido() ? 400 : 2500);
+  velo.className = 'puerta'; velo.innerHTML = logoPuerta(w, h); velo.setAttribute('aria-hidden', 'true');
+  raiz.append(velo);
+  setTimeout(() => {
+    velo.style.pointerEvents = 'none';
+    velo.querySelector('.pu-fondo')?.setAttribute('mask', 'url(#pu-hueco)');   // hasta ahora la cubierta es azul liso; desde aquí tiene el hueco con forma de S
+    for (const el of raiz.children) {      // la app real se asienta de 1,08 a 1 mientras se abre la ventana
+      if (el === velo) continue;
+      el.style.transformOrigin = `${w / 2 - el.offsetLeft}px ${h / 2 - el.offsetTop}px`;
+      el.animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 1260, easing: 'cubic-bezier(.23, 1, .32, 1)' }).finished.then(() => { el.style.transformOrigin = ''; }, () => {});
+    }
+  }, 1340);
+  setTimeout(() => velo.remove(), 2700);
 }
 
 const bienvenida = (s, intro) => `<section class="ent ent-bienvenida ${intro ? 'intro' : 'lista rapida'}">
@@ -28,9 +42,9 @@ const bienvenida = (s, intro) => `<section class="ent ent-bienvenida ${intro ? '
   <div class="ent-hoja">
     <button type="button" class="btn ent-ingresar" data-act="ingreso">${ico('rostro', 'width="22" height="22"')} Ingresar</button>
     <p class="ent-sec">Accesos rápidos</p>
-    <div class="ent-acc">
-      <button type="button" data-act="acceso" data-d="#/rif">${ico('rif', 'width="22" height="22"')}<b>Mi RIF</b>${ico('der', 'width="16" height="16"')}</button>
-      <button type="button" data-act="acceso" data-d="#/facturar">${ico('factura', 'width="22" height="22"')}<b>Facturación</b>${ico('der', 'width="16" height="16"')}</button>
+    <div class="accesos ent-acc">
+      <button type="button" class="acceso" data-act="acceso" data-d="#/rif"><span class="acceso-ic">${ico('rif', 'width="26" height="26"')}</span><span class="acceso-t"><b>Mi RIF</b></span></button>
+      <button type="button" class="acceso" data-act="acceso" data-d="#/facturar"><span class="acceso-ic">${ico('factura', 'width="26" height="26"')}</span><span class="acceso-t"><b>Facturación</b></span></button>
     </div>
     <p class="ent-ver">Versión 1.0.0</p>
   </div></section>`;

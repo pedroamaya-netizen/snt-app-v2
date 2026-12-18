@@ -8,3 +8,22 @@ const GRADIENTES = ["<linearGradient id=\"paint0\" x1=\"35.4826\" y1=\"52.3148\"
 export const logoPalabra = (clase = '') => `<svg class="${clase}" viewBox="114 14 332 112" aria-hidden="true">${PALABRA.map(d => `<path fill="#fff" d="${d}"/>`).join('')}</svg>`;
 /** Las tres «S» de color (roja, azul y amarilla). Cada una lleva su clase s1, s2, s3 para animarla. */
 export const logoS = (clase = '', uid = 'a') => `<svg class="${clase}" viewBox="14 -12 106 100" aria-hidden="true"><defs>${GRADIENTES.map(g => g.replace(/id="(paint\d)"/, `id="$1${uid}"`)).join('')}</defs>${S.map((s, i) => `<path class="s${i + 1}" fill="url(#${s.id}${uid})" d="${s.d}"/>`).join('')}</svg>`;
+
+/** Splash «La puerta»: SVG a tamaño del teléfono (w × h en px). Una cubierta azul (lisa hasta que abre; entonces se le aplica la máscara con las tres «S» recortadas) que se agranda
+ * hasta abrir una ventana con su forma; encima, las «S» de color, las 6 letras de «seniat» y 8 estrellas, cada pieza animable por CSS. */
+export const logoPuerta = (w, h) => {
+  const ancho = 168, k = ancho / 106, alto = 100 * k, kp = 214 / 332, altoP = 112 * kp, sep = 12;
+  const x0 = (w - ancho) / 2, y0 = (h - (alto + sep + altoP)) / 2 - 8;
+  const cx = w / 2, cy = y0 + alto / 2;
+  const tS = `translate(${x0} ${y0}) scale(${k}) translate(-14 12)`, tP = `translate(${(w - 214) / 2} ${y0 + alto + sep}) scale(${kp}) translate(-114 -14)`;
+  return `<svg class="puerta-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <defs>${GRADIENTES.map(g => g.replace(/id="(paint\d)"/, 'id="$1pu"')).join('')}
+      <radialGradient id="pu-fondo" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="1" gradientTransform="translate(${cx} ${cy}) scale(750 1100) translate(${-cx} ${-cy})">
+        <stop offset="0" stop-color="#2D5FCC"/><stop offset=".35" stop-color="#1E43A6"/><stop offset=".7" stop-color="#152D7C"/><stop offset="1" stop-color="#0E1F5C"/></radialGradient>
+      <mask id="pu-hueco" maskUnits="userSpaceOnUse" x="-4000" y="-4000" width="8000" height="8000">
+        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#fff"/><g transform="${tS}">${S.map(s => `<path d="${s.d}" fill="#000"/>`).join('')}</g></mask></defs>
+    <g class="pu-cubierta" style="transform-origin:${cx}px ${cy}px"><rect class="pu-fondo" x="-4000" y="-4000" width="8000" height="8000" fill="url(#pu-fondo)"/></g>
+    <g class="pu-logo" style="transform-origin:${cx}px ${cy}px">
+      <g transform="${tS}"><g class="pu-sg">${S.map((s, i) => `<path class="pu-s pu-s${i + 1}" fill="url(#${s.id}pu)" stroke="url(#${s.id}pu)" stroke-width=".7" d="${s.d}"/>`).join('')}</g></g>
+      <g transform="${tP}">${PALABRA.map((d, i) => `<path class="${i < 6 ? 'pu-letra' : 'pu-estrella'}" style="--i:${i < 6 ? i : i - 6}" fill="#fff" d="${d}"/>`).join('')}</g></g></svg>`;
+};
