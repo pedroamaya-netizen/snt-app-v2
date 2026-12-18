@@ -968,3 +968,19 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 .btn-consultar[disabled] { opacity: .55; }
 .btn-consultar[aria-busy="true"] { opacity: .9; background: var(--azul-600); color: #fff; border-color: transparent; cursor: progress; }
 .btn-consultar .spin { width: 18px; height: 18px; border-width: 2.5px; }
+
+/* ---- Pago y resumen (paso 3): forma y condición de pago, resumen por ítem, revisión ---- */
+.pago-et { margin: 14px 0 6px; font-weight: 600; color: var(--gris-700, var(--azul-900)); }
+.pago-et:first-of-type { margin-top: 4px; }
+.pago-eq { margin: 2px 0 12px; }
+.monto-fijo { display: flex; align-items: center; min-height: 52px; padding: 0 14px; border-radius: 16px; background: var(--azul-50, #F0F4FC); font-size: 17px; font-weight: 600; color: var(--azul-900); }
+.res-item { padding: 6px 0 8px; border-bottom: 1px dashed var(--linea); }
+.res-item .fila { padding: 3px 0; font-size: 14px; }
+.res-item .res-t { font-weight: 600; font-size: 15px; }
+.res-item .res-t .k { color: var(--azul-900); overflow-wrap: anywhere; }
+.res-sep { height: 6px; }
+.revision .fila .v small { color: var(--gris-600); font-weight: 400; }
+.card .segmento + .pago-fila, .card .segmento + .campo, .card .segmento + .chips { margin-top: 14px; }
+.card .campo + .chips, .card .pago-et + .segmento + .campo { margin-top: 12px; }
+.res-sep { height: 0; margin: 4px 0 8px; border-top: 1px solid var(--linea); }
+.pago-eq { margin-top: 4px; }

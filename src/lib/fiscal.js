@@ -129,7 +129,7 @@ export function formatearRif(r) {
 export function terminalRif(r) { const d = String(r ?? '').replace(/\D/g, ''); return d ? d.slice(-1) : null; }
 
 /* ---------- Factura / proforma: cálculo ---------- */
-export const draftVacio = () => ({ receptor: { rif: '', nombre: '', contribuyente: true }, items: [], promociones: [], pago: { divisa: 'USD', monto: '', lineas: [{ divisa: 'USD', monto: '' }] }, referencia: 'USD', moneda: 'BS' });
+export const draftVacio = () => ({ receptor: { rif: '', nombre: '', contribuyente: true }, items: [], promociones: [], pago: { divisa: 'USD', monto: '', lineas: [{ divisa: 'USD', monto: '' }], formaPago: 'BOLIVARES', condicionPago: 'CONTADO', diasCredito: '' }, referencia: 'USD', moneda: 'BS' });
 export const itemVacio = key => ({ key, descripcion: '', cantidad: '1', precio: '', alicuota: 'G', regalo: false });
 
 const itemBase = it => ({ key: it.key, descripcion: String(it.descripcion ?? ''), cantidad: String(it.cantidad ?? '0') || '0', precio: String(it.precio ?? ''), alicuota: it.alicuota || 'G' });
@@ -177,10 +177,20 @@ export function calcular(draft, ctx = {}) {
   // con varias, la factura lleva un único monto equivalente en USD (así el contrato con el backend no cambia).
   const pago = draft.pago ?? {};
   const lineasPago = Array.isArray(pago.lineas) ? pago.lineas : [{ divisa: pago.divisa, monto: pago.monto }];
+  // Forma de pago (como la web): BOLIVARES (nada en divisas) · DIVISAS (todo en una divisa, el monto sale del total) · MIXTO (lo escrito en divisas, el resto en Bs.).
+  // Los borradores anteriores no la traen: con montos en divisas son MIXTO.
+  const forma = ['BOLIVARES', 'DIVISAS', 'MIXTO'].includes(pago.formaPago) ? pago.formaPago : (lineasPago.some(l => parseAmount(l.monto) > 0n) ? 'MIXTO' : 'BOLIVARES');
+  const condicion = pago.condicionPago === 'CREDITO' ? 'CREDITO' : 'CONTADO';
+  const dias = Number(String(pago.diasCredito ?? '').replace(/\D/g, '')) || 0;
   const pagos = [];
-  for (const l of lineasPago) {
-    const cod = isForeign(l.divisa) ? l.divisa : 'USD', m = parseAmount(l.monto);
-    if (m > 0n) pagos.push({ divisa: cod, montoC: m, bs: toBolivares(m, rateOf(cod, ctx.tasas)) });
+  if (forma === 'MIXTO') {
+    for (const l of lineasPago) {
+      const cod = isForeign(l.divisa) ? l.divisa : 'USD', m = parseAmount(l.monto);
+      if (m > 0n) pagos.push({ divisa: cod, montoC: m, bs: toBolivares(m, rateOf(cod, ctx.tasas)) });
+    }
+  } else if (forma === 'DIVISAS' && neto > 0n) {
+    const cod = isForeign(lineasPago[0]?.divisa) ? lineasPago[0].divisa : 'USD';
+    pagos.push({ divisa: cod, montoC: toForeign(neto, rateOf(cod, ctx.tasas)), bs: neto });   // todo el neto; el IGTF, si aplica, se suma aparte
   }
   const divisaBs = pagos.reduce((x, p) => x + p.bs, 0n);
   const unica = pagos.length === 1 || new Set(pagos.map(p => p.divisa)).size === 1 && pagos.length > 0;
@@ -208,8 +218,10 @@ export function calcular(draft, ctx = {}) {
   });
   manuales.forEach(p => { const e = promoError(p, items, tipo); if (e) errores.push(e); });
   if (divisaBs > neto && neto >= 0n) errores.push('Lo pagado en divisas supera el total de la factura.');
+  if (forma === 'MIXTO' && pagos.length === 0) errores.push('Escribe cuánto paga en divisas.');
+  if (condicion === 'CREDITO' && !(dias > 0)) errores.push('Indica cuántos días de crédito das.');
 
-  return { tipo, lines, groups, base, iva, promos, promosTotal, neto, igtf, igtfBase, totalPagar, bsPagar, divisasPagarBs, divisa, divisaC, divisaBs, tasa, pagos, referencia, errores };
+  return { tipo, lines, groups, base, iva, promos, promosTotal, neto, igtf, igtfBase, totalPagar, bsPagar, divisasPagarBs, divisa, divisaC, divisaBs, tasa, pagos, referencia, errores, forma, condicion, dias };
 }
 
 /** Documento listo para guardar (números en Bs. con 2 decimales). El número y el control los asigna el almacén. */
@@ -228,7 +240,7 @@ export function construirDocumento(draft, ctx, emisor, ahoraIso = new Date().toI
       subtotal: aBs(c.base), ivaTotal: aBs(c.iva), porAlicuota: grupos, promociones: aBs(c.promosTotal), totalNeto: aBs(c.neto),
       igtf: aBs(c.igtf), totalPagar: aBs(c.totalPagar),
     },
-    pago: { bs: aBs(c.bsPagar), divisa: c.divisa, divisaMonto: aBs(c.divisaC), divisaBs: aBs(c.igtfBase), tasa: formatRate(c.tasa).replace('.', '').replace(',', '.'),
+    pago: { formaPago: c.forma, condicionPago: c.condicion, diasCredito: c.condicion === 'CREDITO' ? c.dias : null, bs: aBs(c.bsPagar), divisa: c.divisa, divisaMonto: aBs(c.divisaC), divisaBs: aBs(c.igtfBase), tasa: formatRate(c.tasa).replace('.', '').replace(',', '.'),
       lineas: c.pagos.map(p => ({ divisa: p.divisa, monto: aBs(p.montoC), tasa: formatRate(rateOf(p.divisa, ctx.tasas)), bs: aBs(p.bs) })) },
     // El equivalente en divisas queda guardado en la factura: aunque cambie la tasa, no se recalcula.
     monedaReferencia: { codigo: c.referencia.codigo, tasa: c.referencia.tasa, totalDivisa: aBs(c.referencia.totalDivisa), fechaTasa: BCV_RATES_DATE },

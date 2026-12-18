@@ -3,7 +3,7 @@
  * Desde un despacho (guía/orden) llega al paso 2 con cliente e ítems ya cargados y bloqueados. */
 import { esc, ico, alic, fechaCorta } from '../ui.js';
 import * as F from '../lib/fiscal.js';
-import { CURRENCY_OPTIONS, rateBadge, priceFromForeign, repriceItems, isForeign, rateOf } from '../lib/bcv.js';
+import { CURRENCY_OPTIONS, rateBadge, priceFromForeign, repriceItems, isForeign, rateOf, toForeign } from '../lib/bcv.js';
 import { TIPOS_RIF, rifPartes, consultarRif, partirRif } from '../lib/directorio.js';
 import { firma, PIN_DEMO } from '../lib/firma.js';
 import { confirmarConRostro } from './rostro.js';
@@ -80,6 +80,12 @@ function itemHtml(st, it, i, c, formal) {
 }
 
 function resumenHtml(c, st, tipo) {
+  const ext = isForeign(st.draft.moneda);
+  const alicLinea = l => (l.aliquot === 'E' ? '' : `<div class="fila"><span class="k">IVA ${l.aliquot === 'A' ? '16 %' : esc(alic(l.aliquot))}</span><span class="v num">${money(l.vat.vat)}</span></div>`)
+    + (l.vat.additional > 0n ? `<div class="fila"><span class="k">IVA 15 % adicional</span><span class="v num">${money(l.vat.additional)}</span></div>` : '');
+  const porItem = c.lines.map(l => `<div class="res-item"><div class="fila res-t"><span class="k">${esc(String(l.cantidad))} × ${esc(l.descripcion)}</span><span class="v num">${ext && l.amountForeign != null ? `${F.fmtC(l.amountForeign)} ${esc(st.draft.moneda)}` : money(l.amountBs)}</span></div>
+      ${ext ? `<div class="fila"><span class="k">Equivalente</span><span class="v num">≈ ${money(l.amountBs)}</span></div>` : ''}
+      <div class="fila"><span class="k">Base imponible</span><span class="v num">${money(l.amountBs)}</span></div>${alicLinea(l)}</div>`).join('');
   const filas = c.groups.map(g => `<div class="fila"><span class="k">Base ${esc(alic(g.aliquot))}</span><span class="v num">${money(g.base)}</span></div>`
     + (g.vat > 0n ? `<div class="fila"><span class="k">IVA ${g.aliquot === 'A' ? '16 %' : esc(alic(g.aliquot))}</span><span class="v num">${money(g.vat)}</span></div>` : '')
     + (g.additional > 0n ? `<div class="fila"><span class="k">IVA 15 % adicional</span><span class="v num">${money(g.additional)}</span></div>` : '')).join('');
@@ -87,34 +93,66 @@ function resumenHtml(c, st, tipo) {
   const ref = c.referencia;
   const div = c.divisaBs > 0n ? `<div class="fila"><span class="k">Pagas en Bs.</span><span class="v num">${money(c.bsPagar)}</span></div>
       ${c.pagos.map(p => `<div class="fila"><span class="k">Pagas en ${esc(p.divisa)} (${F.fmtC(p.montoC)} ${esc(p.divisa)})</span><span class="v num">${money(p.bs)}</span></div>`).join('')}` : '';
-  return `<div class="card"><h2>Resumen</h2>
-    ${c.lines.length ? filas : '<div class="vacio">Agrega ítems para ver los totales.</div>'}
+  return `<div class="card"><h2>Resumen de la factura</h2>
+    ${c.lines.length ? porItem : '<div class="vacio">Agrega ítems para ver los totales.</div>'}
+    ${c.lines.length ? `<div class="res-sep"></div>${filas}` : ''}
     ${c.lines.length ? `<div class="fila"><span class="k">IVA total</span><span class="v num">${money(c.iva)}</span></div>` : ''}
     ${promos}
     ${promos ? `<div class="fila"><span class="k">Total neto</span><span class="v num">${money(c.neto)}</span></div>` : ''}
     ${div}
     ${c.igtf > 0n ? `<div class="fila"><span class="k">IGTF 3 % (sobre divisas)</span><span class="v num">${money(c.igtf)}</span></div>` : ''}
-    <div class="fila total"><span class="k">Total a pagar</span><span class="v num">${money(c.totalPagar)}</span></div>
+    <div class="fila total"><span class="k">${c.igtf > 0n ? 'Total con IGTF' : 'Total a pagar'}</span><span class="v num">${money(c.totalPagar)}</span></div>
     ${c.lines.length ? `<div class="aviso">Equivalente informativo en ${esc(ref.codigo)}: <b class="num">${F.fmtC(ref.totalDivisa)} ${esc(ref.codigo)}</b>. ${esc(rateBadge(ref.codigo, F.rateOf(ref.codigo)))} (${esc(F.BCV_RATES_DATE.split('-').reverse().join('/'))}). El documento y sus montos quedan en bolívares y no cambian con la tasa.</div>` : ''}
     ${tipo === 'FORMAL' ? `<div class="leyenda formal">${esc(F.leyendaFormal())}</div>` : ''}
     <div class="leyenda">${esc(F.leyendaNorma())}</div>
   </div>`;
 }
+const FORMAS = [['BOLIVARES', 'Bolívares'], ['DIVISAS', 'Divisas'], ['MIXTO', 'Mixto']], CONDICIONES = [['CONTADO', 'Contado'], ['CREDITO', 'Crédito']];
+const segmento = (act, opciones, valor, aria) => `<div class="segmento" role="group" aria-label="${aria}">${opciones.map(([v, t]) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${valor === v}">${t}</button>`).join('')}</div>`;
+const selectorDivisa = (l, i) => `<div class="campo"><span>Divisa</span><button type="button" class="selector" data-act="elegir-pdivisa" data-i="${i}" aria-haspopup="dialog" aria-label="Divisa ${i + 1}: ${esc(nombreMoneda(l.divisa))}. Cambiar">${esc(l.divisa)}${ico('abajo', 'width="16" height="16"')}</button></div>`;
 
+/* Pago, igual que «Cobrar y firmar» de la web: forma de pago (Bolívares · Divisas · Mixto) y condición (Contado · Crédito con días). */
 function pagoHtml(st, c, tipo) {
-  const ls = st.draft.pago.lineas, usadas = new Set(ls.map(l => l.divisa));
-  const libre = DIVISAS.find(o => !usadas.has(o.code));
-  return `<div class="card"><h2>Forma de pago</h2>
-    <p class="sub" style="margin:0 0 10px">Pago mixto: lo que pagues en divisas se convierte a bolívares a la tasa BCV de cada una y el resto se paga en Bs. Déjalo vacío si pagan todo en bolívares.</p>
-    ${ls.map((l, i) => `<div class="pago-fila"><div class="campo"><span>Divisa</span><button type="button" class="selector" data-act="elegir-pdivisa" data-i="${i}" aria-haspopup="dialog" aria-label="Divisa ${i + 1}: ${esc(nombreMoneda(l.divisa))}. Cambiar">${esc(l.divisa)}${ico('abajo', 'width="16" height="16"')}</button></div>
-      <label class="campo"><span>Monto pagado en ${esc(l.divisa)}</span><input type="text" inputmode="decimal" data-f="pm${i}" data-in="pmonto" data-i="${i}" value="${esc(l.monto)}" placeholder="0,00"></label>
+  const p = st.draft.pago, ls = p.lineas, usadas = new Set(ls.map(l => l.divisa)), forma = c.forma;
+  const libre = DIVISAS.find(o => !usadas.has(o.code)), especial = tipo === 'ESPECIAL';
+  const dc = String(p.diasCredito ?? ''), malDias = c.condicion === 'CREDITO' && !(c.dias > 0), verDias = malDias && (dc !== '' || st.intento);
+  const mixto = forma === 'MIXTO' ? `${ls.map((l, i) => `<div class="pago-fila">${selectorDivisa(l, i)}
+      <label class="campo"><span>¿Cuánto paga en ${esc(l.divisa)}?</span><input type="text" inputmode="decimal" data-f="pm${i}" data-in="pmonto" data-i="${i}" value="${esc(l.monto)}" placeholder="0,00"></label>
       ${ls.length > 1 ? `<button type="button" class="quitar-pago" data-act="quitar-pago" data-i="${i}" aria-label="Quitar divisa ${esc(l.divisa)}">${ico('cerrar', 'width="16" height="16"')}</button>` : ''}</div>
       <div class="ayuda" style="margin:-8px 0 10px">${esc(rateBadge(l.divisa, F.rateOf(l.divisa)))}</div>`).join('')}
     ${libre ? `<button type="button" class="btn chico linea" data-act="otra-divisa">${ico('plus', 'width="16" height="16"')} Agregar otra divisa</button>` : ''}
-    ${tipo === 'ESPECIAL'
-      ? '<div class="aviso warn"><b>Contribuyente Especial:</b> se suma el IGTF (3 %) solo sobre la parte pagada en divisas.</div>'
-      : `<div class="aviso">Como contribuyente ${esc(F.TIPOS[tipo].nombre.toLowerCase())} no percibes el IGTF: lo pagado en divisas se registra sin sumar el 3 %.</div>`}
+    <div class="ayuda pago-eq" aria-live="polite">${c.pagos.length === 0 ? '<span class="err" role="alert">Escribe cuánto paga en divisas.</span>' : `Equivale a <b>${money(c.divisaBs)}</b>${c.igtf > 0n ? ` · IGTF 3 % sobre esa parte: <b>${money(c.igtf)}</b>` : ' · queda registrado en la factura, sin IGTF.'}`}</div>` : '';
+  const soloDivisas = forma === 'DIVISAS' ? `<div class="pago-fila">${selectorDivisa(ls[0], 0)}
+      <div class="campo"><span>Pagas en ${esc(c.divisa)}</span><div class="monto-fijo num" aria-live="polite">${c.pagos.length ? `${F.fmtC(toForeign(c.divisasPagarBs, c.tasa))} ${esc(c.divisa)}` : '—'}</div></div></div>
+    <div class="ayuda" style="margin:-8px 0 10px">${esc(rateBadge(c.divisa, F.rateOf(c.divisa)))}${c.pagos.length ? ` · equivale a ${money(c.divisasPagarBs)}` : ''}</div>` : '';
+  const credito = c.condicion === 'CREDITO' ? `<label class="campo"><span>Días de crédito</span><input type="text" inputmode="numeric" data-f="dc" data-in="dias" maxlength="3" value="${esc(dc)}" ${verDias ? 'class="malo"' : ''} placeholder="Ej.: 30" autocomplete="off"></label>
+    <div class="chips" role="group" aria-label="Plazos frecuentes">${[15, 30, 45, 60].map(n => `<button type="button" class="chip" data-act="dias-q" data-v="${n}" aria-pressed="${String(c.dias) === String(n)}">${n} días</button>`).join('')}</div>
+    ${verDias ? '<div class="err" role="alert">Indica cuántos días de crédito das.</div>' : ''}` : '';
+  const igtf = especial ? (forma === 'DIVISAS' ? ' Al pagar en divisas se suma el IGTF del 3 %.' : forma === 'MIXTO' ? ' En el pago mixto el IGTF del 3 % se suma solo sobre la parte en divisas.' : '')
+    : forma !== 'BOLIVARES' ? ' No se suma IGTF: solo lo perciben los contribuyentes especiales. Lo pagado en divisas queda registrado en la factura.' : '';
+  return `<div class="card"><h2>Pago</h2>
+    <div class="sub pago-et" id="pf-et">Forma de pago</div>${segmento('forma', FORMAS, forma, 'Forma de pago')}
+    ${forma === 'BOLIVARES' ? '<p class="sub" style="margin:10px 0 0">Pagan todo en bolívares: no hay nada más que indicar.</p>' : ''}
+    ${mixto}${soloDivisas}
+    <div class="sub pago-et">Condición de pago</div>${segmento('condicion', CONDICIONES, c.condicion, 'Condición de pago')}
+    ${credito}
+    <div class="ayuda" role="note" style="margin-top:12px">${esc(rateBadge(c.referencia.codigo, F.rateOf(c.referencia.codigo)))} (${esc(F.BCV_RATES_DATE.split('-').reverse().join('/'))}). Se muestra en la factura como equivalente en divisas.${igtf}</div>
   </div>`;
+}
+
+/* «Revisa antes de firmar»: lo que se va a emitir, según la forma de pago. */
+function revisionHtml(st, c) {
+  const r = st.draft.receptor, f = (k, v) => `<div class="fila"><span class="k">${k}</span><span class="v num txt">${v}</span></div>`;
+  const detalle = c.forma === 'BOLIVARES' ? f('Pagas en bolívares', money(c.totalPagar))
+    : c.forma === 'DIVISAS' ? f('Divisa', esc(nombreMoneda(c.divisa))) + f('Pagas en divisas', c.pagos.length ? `${F.fmtC(toForeign(c.divisasPagarBs, c.tasa))} ${esc(c.divisa)}` : '—') + f('Equivale a', money(c.divisasPagarBs))
+    : f('En bolívares', money(c.bsPagar)) + (c.pagos.length ? c.pagos.map(p => f(`En ${esc(p.divisa)}`, `${F.fmtC(p.montoC)} ${esc(p.divisa)} (≈ ${money(p.bs)})`)).join('') : f('En divisas', '—'));
+  return `<div class="card revision"><h2>${st.tipoDoc === 'PROFORMA' ? 'Revisa antes de guardar' : 'Revisa antes de firmar'}</h2>
+    ${f('Cliente', `${esc(r.nombre || '—')}<br><small>${esc(r.rif || '')}</small>`)}
+    ${f('Forma de pago', esc(FORMAS.find(x => x[0] === c.forma)[1]))}${detalle}
+    ${f('Condición', c.condicion === 'CREDITO' ? `Crédito · ${c.dias || '—'} días` : 'Contado')}
+    <div class="fila total"><span class="k">${c.igtf > 0n ? 'Total con IGTF' : 'Total a pagar'}</span><span class="v num">${money(c.totalPagar)}</span></div>
+  </div>
+  ${st.tipoDoc === 'PROFORMA' ? '' : '<div class="aviso warn"><b>Una factura firmada ya no se puede cambiar.</b> Los errores se corrigen con una nota de crédito o de débito.</div>'}`;
 }
 
 /* ---------- qué falta (mismo patrón que Despachos: línea de ayuda sobre los botones) ---------- */
@@ -200,6 +238,7 @@ function paso3(app, st, tipo, c) {
     <button type="button" class="tipo-linea" data-act="ayuda-tipo" aria-label="Tipo de contribuyente: ${esc(tp.nombre)}. Ver explicación">Tipo de contribuyente: <b>${esc(tp.nombre)}</b> ${ico('info', 'width="16" height="16"')}</button>
     ${pagoHtml(st, c, tipo)}
     ${resumenHtml(c, st, tipo)}
+    ${revisionHtml(st, c)}
     ${st.despacho ? '' : `<button type="button" class="btn sec2 borrador-btn" data-act="borrador">${ico('nota')} Guardar como borrador</button>`}
     ${ctaHtml(app, st, c, { boton: `<button type="button" class="btn dos-lineas" data-act="emitir"><span>${accion}</span><small class="num">${money(c.totalPagar)}</small></button>` })}`;
 }
@@ -341,6 +380,7 @@ export default {
     },
     regalo: (app, el) => { item(estado(app), el.dataset.k).regalo = el.checked; app.render(); },
     periodo: (app, el) => { estado(app).periodoOk = el.checked; },
+    dias: (app, el) => { const p = estado(app).draft.pago; p.diasCredito = el.value.replace(/\D/g, '').slice(0, 3); el.value = p.diasCredito; app.render(); },
     pmonto: (app, el) => { estado(app).draft.pago.lineas[Number(el.dataset.i)].monto = el.value; app.render(); },
   },
   act: {
@@ -348,6 +388,9 @@ export default {
       const st = estado(app);
       hojaMoneda(app, { titulo: 'Moneda de la factura', actual: st.draft.moneda, opciones: CURRENCY_OPTIONS, alElegir: c => { st.draft.moneda = c; st.draft.items = repriceItems(st.draft.items, c); if (isForeign(c)) st.draft.referencia = c; app.render(); } });
     },
+    forma: (app, el) => { const st = estado(app), p = st.draft.pago, v = el.dataset.v; if (p.formaPago === v) return; p.formaPago = v; p.lineas = [{ divisa: p.lineas[0]?.divisa ?? 'USD', monto: '' }]; st.draft.referencia = p.lineas[0].divisa; app.render(); },
+    condicion: (app, el) => { estado(app).draft.pago.condicionPago = el.dataset.v; app.render(); },
+    'dias-q': (app, el) => { estado(app).draft.pago.diasCredito = el.dataset.v; app.render(); },
     'elegir-pdivisa': (app, el) => {
       const st = estado(app), i = Number(el.dataset.i), l = st.draft.pago.lineas[i], otras = new Set(st.draft.pago.lineas.filter((_, k) => k !== i).map(x => x.divisa));
       hojaMoneda(app, { titulo: 'Divisa del pago', actual: l.divisa, opciones: DIVISAS.filter(o => !otras.has(o.code)), alElegir: c => { l.divisa = c; if (i === 0) st.draft.referencia = c; app.render(); } });

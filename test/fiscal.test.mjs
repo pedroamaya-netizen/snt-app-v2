@@ -226,3 +226,32 @@ test('calendario: obligaciones por mes, con el terminal del RIF', () => {
   assert.equal(F.proximasObligaciones('2026-12-16', '7', 3)[0].fecha >= '2026-12-16', true);
   assert.equal(F.diasHasta('2026-12-16', '2026-12-18'), 2);
 });
+
+test('forma de pago: Bolívares no lleva divisas; Divisas paga todo en una divisa; Mixto exige el monto', () => {
+  const base = F.draftVacio();
+  const pago = (p, items = [item(1)]) => F.calcular(draft(items, { pago: { ...base.pago, ...p } }), { tipo: 'ORDINARIO' });
+  const bs = pago({ formaPago: 'BOLIVARES', lineas: [{ divisa: 'USD', monto: '5,00' }] });
+  assert.equal(bs.pagos.length, 0);                       // aunque haya un monto escrito, en Bolívares se ignora
+  const dv = pago({ formaPago: 'DIVISAS' });
+  assert.equal(dv.pagos.length, 1);
+  assert.equal(dv.divisaBs, dv.neto);                     // todo el neto va en divisas
+  const mx = pago({ formaPago: 'MIXTO' });
+  assert.ok(mx.errores.includes('Escribe cuánto paga en divisas.'));
+});
+
+test('condición de pago: el crédito exige los días y quedan en el documento', () => {
+  const base = F.draftVacio();
+  const d = dias => draft([item(1)], { pago: { ...base.pago, condicionPago: 'CREDITO', diasCredito: dias } });
+  assert.ok(F.calcular(d('')).errores.includes('Indica cuántos días de crédito das.'));
+  const doc = F.construirDocumento(d('30'), { tipo: 'ORDINARIO' }, EMISOR, '2026-12-18T10:00:00-04:00');
+  assert.equal(doc.pago.condicionPago, 'CREDITO');
+  assert.equal(doc.pago.diasCredito, 30);
+});
+
+test('IGTF solo para Especial: en Divisas se suma el 3 % sobre todo el neto', () => {
+  const base = F.draftVacio();
+  const c = F.calcular(draft([item(1)], { pago: { ...base.pago, formaPago: 'DIVISAS' } }), { tipo: 'ESPECIAL' });
+  assert.ok(c.igtf > 0n);
+  assert.equal(c.totalPagar, c.neto + c.igtf);
+  assert.equal(F.calcular(draft([item(1)], { pago: { ...base.pago, formaPago: 'DIVISAS' } }), { tipo: 'ORDINARIO' }).igtf, 0n);
+});
