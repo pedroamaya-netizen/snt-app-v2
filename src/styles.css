@@ -957,3 +957,14 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 @keyframes pu-estrella { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
 @keyframes pu-abre { 0% { transform: scale(1); } 10% { transform: scale(.9); } 100% { transform: scale(34); } }
 @keyframes pu-sale { to { opacity: 0; } }
+
+/* ---- Indicador de carga (consultas de cédula/RIF) y botón Consultar ---- */
+.spin { display: inline-block; flex: none; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: giro .7s linear infinite; vertical-align: -3px; }
+@keyframes giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 1.8s; } }
+.buscando { display: flex; align-items: center; gap: 10px; }
+.campo-qr.con-consulta { grid-template-columns: minmax(0, 1fr) auto 52px; }
+.btn-consultar { width: auto; min-width: 104px; height: 52px; min-height: 52px; align-self: end; padding: 0 16px; gap: 8px; border-radius: 16px; }
+.btn-consultar[disabled] { opacity: .55; }
+.btn-consultar[aria-busy="true"] { opacity: .9; background: var(--azul-600); color: #fff; border-color: transparent; cursor: progress; }
+.btn-consultar .spin { width: 18px; height: 18px; border-width: 2.5px; }

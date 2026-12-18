@@ -50,7 +50,7 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
 
     /* Catálogo */
     guardarItem(it) {
-      const item = { id: it.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: String(it.nombre).trim(), precio: String(it.precio).trim(), alicuota: it.alicuota || 'G', categoria: it.categoria ?? '' };
+      const item = { id: it.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: String(it.nombre).trim(), precio: String(it.precio).trim(), alicuota: it.alicuota || 'G', categoria: it.categoria ?? '', moneda: ['USD', 'EUR'].includes(it.moneda) ? it.moneda : 'BS' };
       e.catalogo = e.catalogo.some(x => x.id === item.id) ? e.catalogo.map(x => (x.id === item.id ? item : x)) : [...e.catalogo, item];
       guardar(); return item;
     },

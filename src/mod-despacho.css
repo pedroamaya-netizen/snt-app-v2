@@ -126,3 +126,7 @@ input[type=password]:focus { background: #fff; border-color: var(--azul-600); bo
 
 /* El mensaje de «falta…» queda sobre fondo sólido: el degradado de .cta solo desvanece el contenido que pasa por detrás. */
 .dp-cta { padding-top: 28px; background: linear-gradient(to top, #fff 80%, rgba(255, 255, 255, 0)); }
+
+/* Vehículo y conductor: tres líneas cada uno */
+.dp-lin { padding: 3px 0; line-height: 1.35; overflow-wrap: anywhere; color: var(--gris-700, var(--azul-900)); }
+.dp-lin1 { font-weight: 600; color: var(--azul-900); }

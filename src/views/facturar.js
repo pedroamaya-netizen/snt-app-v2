@@ -8,6 +8,7 @@ import { TIPOS_RIF, rifPartes, consultarRif, partirRif } from '../lib/directorio
 import { firma, PIN_DEMO } from '../lib/firma.js';
 import { confirmarConRostro } from './rostro.js';
 import { escanearCampo } from './escaner.js';
+import { precioEtq } from '../lib/catalogo-moneda.js';
 import { DPC_ETQ } from '../lib/despacho-core.js';
 const etiquetaDp = d => d.tipoEtiqueta ?? DPC_ETQ[d.tipo] ?? 'Despacho';
 
@@ -148,9 +149,9 @@ function paso1(app, st, tipo) {
       <div class="chips chips-rif" role="group" aria-label="Tipo de documento del cliente">${TIPOS_RIF.map(x => `<button type="button" class="chip" data-act="tiporif" data-v="${x.v}" aria-pressed="${st.tipoRif === x.v}" aria-label="${x.v} - ${esc(x.nombre)}">${x.v}</button>`).join('')}</div>
       <div class="ayuda" style="margin:6px 0 12px"><b>${t.v}</b> · ${esc(t.nombre)}</div>
       <label class="campo"><span>${st.tipoRif === 'P' ? 'Número de pasaporte' : 'Cédula o RIF'}</span>
-        <div class="campo-qr"><input type="text" inputmode="numeric" data-f="nr" data-in="numrif" value="${esc(st.numRif)}" placeholder="${'JGP'.includes(st.tipoRif) ? '40123456-7' : '12345678'}" autocomplete="off" maxlength="12" ${malRif ? 'class="malo"' : ''} aria-describedby="rif-ayuda"><button type="button" class="btn-qr" data-act="qr-campo" aria-label="Escanear el código QR del cliente">${ico('escanear', 'width="22" height="22"')}</button></div></label>
-      <div class="ayuda ${malRif ? 'err' : ''}" id="rif-ayuda">${esc(p.ok ? 'Se busca solo al terminar de escribir.' : p.ayuda)}</div>
-      ${cl.estado === 'buscando' ? '<div class="buscando" role="status">Buscando contribuyente…</div>' : ''}
+        <div class="campo-qr con-consulta"><input type="text" inputmode="numeric" data-f="nr" data-in="numrif" value="${esc(st.numRif)}" placeholder="${'JGP'.includes(st.tipoRif) ? '40123456-7' : '12345678'}" autocomplete="off" maxlength="12" ${malRif ? 'class="malo"' : ''} aria-describedby="rif-ayuda">${cl.estado === 'buscando' ? '<button type="button" class="btn btn-consultar" data-act="consultar-rif" aria-busy="true" disabled><span class="spin" aria-hidden="true"></span>Consultando</button>' : `<button type="button" class="btn btn-consultar" data-act="consultar-rif" ${p.ok ? '' : 'disabled'}>Consultar</button>`}<button type="button" class="btn-qr" data-act="qr-campo" aria-label="Escanear el código QR del cliente">${ico('escanear', 'width="22" height="22"')}</button></div></label>
+      <div class="ayuda ${malRif ? 'err' : ''}" id="rif-ayuda">${esc(p.ok ? 'Toca «Consultar» o espera: se busca solo al terminar de escribir.' : p.ayuda)}</div>
+      ${cl.estado === 'buscando' ? '<div class="buscando" role="status"><span class="spin" aria-hidden="true"></span>Buscando contribuyente…</div>' : ''}
       ${cl.estado === 'ok' ? `<div class="cliente-ok" role="status"><span class="cliente-ic">${ico('check', 'width="18" height="18" stroke-width="3"')}</span><span class="cliente-t"><b>${esc(st.draft.receptor.nombre)}</b><small class="rif">${esc(F.formatearRif(st.draft.receptor.rif))}${cl.domicilio ? ` · ${esc(cl.domicilio)}` : ''}</small></span></div>` : ''}
       ${cl.estado === 'no' ? '<div class="aviso warn">No encontramos ese contribuyente. Escribe su nombre o razón social para continuar.</div>' : ''}
       ${cl.estado === 'ok' ? `<div class="ayuda" style="margin-top:10px">Condición según el padrón: <b>${st.draft.receptor.contribuyente !== false ? 'Contribuyente' : 'No contribuyente'}</b>. Define en qué pestaña del Libro de Ventas aparece.</div>` : ''}
@@ -298,7 +299,7 @@ function consultar(app, despues) {
     if (r) { st.draft.receptor.nombre = r.nombre; st.draft.receptor.contribuyente = st.tipoRif === 'J' || st.tipoRif === 'G'; st.cliente = { estado: 'ok', domicilio: r.domicilio }; }
     else { st.draft.receptor.nombre = ''; st.draft.receptor.contribuyente = st.tipoRif === 'J' || st.tipoRif === 'G'; st.cliente = { estado: 'no' }; }
     app.render(); despues?.();
-  }, 350);
+  }, 900);   // demostración: la consulta tarda lo bastante para ver el indicador de carga (con internet lento tarda más)
 }
 
 function cambiarCant(app, el, d) {
@@ -324,6 +325,7 @@ export default {
       if (el.value !== st.numRif) el.value = st.numRif;
       const hubo = st.cliente.estado !== 'idle';
       if (hubo) { if (st.cliente.estado === 'ok') st.draft.receptor.nombre = ''; st.cliente = { estado: 'idle' }; }
+      const bc = document.querySelector('[data-act="consultar-rif"]'); if (bc) bc.disabled = !rifPartes(st.tipoRif, st.numRif).ok;
       clearTimeout(timerRif);
       if (ev.type === 'change') return consultar(app);
       timerRif = setTimeout(() => consultar(app), 700);
@@ -354,6 +356,7 @@ export default {
     tiporif: (app, el) => { const st = estado(app); st.tipoRif = el.dataset.v; st.cliente = { estado: 'idle' }; st.draft.receptor.nombre = ''; app.render(); if (st.numRif) consultar(app); },
     contrib: (app, el) => { estado(app).draft.receptor.contribuyente = el.dataset.v === '1'; app.render(); },
     sig: app => sigue(app, estado(app)),
+    'consultar-rif': app => consultar(app),
     'qr-campo': app => escanearCampo(app, { tipo: 'rif', alLeer: rif => { const st = estado(app), [tipo, num] = partirRif(rif); st.tipoRif = tipo; st.numRif = num; st.cliente = { estado: 'idle' }; app.render(); setTimeout(() => consultar(app), 0); } }),
     'atras-paso': app => { const st = estado(app); st.paso = Math.max(1, st.paso - 1); st.intento = false; app.render(); },
     'cambiar-cliente': app => { const st = estado(app); st.paso = 1; app.render(); const n = document.querySelector('[data-f="nr"]'); n?.focus(); n?.select?.(); },
@@ -384,12 +387,13 @@ export default {
       app.hoja({
         titulo: 'Elegir del catálogo',
         html: () => app.store.catalogo.length
-          ? app.store.catalogo.map(x => `<button type="button" class="menu-fila" data-act="cat-add" data-id="${x.id}"><span class="ic">${ico('catalogo')}</span><span><b>${esc(x.nombre)}</b><span class="sub">Bs. ${esc(x.precio)} · ${esc(alic(x.alicuota))}</span></span>${ico('plus', 'class="chev" width="18" height="18"')}</button>`).join('')
+          ? app.store.catalogo.map(x => `<button type="button" class="menu-fila" data-act="cat-add" data-id="${x.id}"><span class="ic">${ico('catalogo')}</span><span><b>${esc(x.nombre)}</b><span class="sub">${esc(precioEtq(x))} · ${esc(alic(x.alicuota))}</span></span>${ico('plus', 'class="chev" width="18" height="18"')}</button>`).join('')
           : '<div class="vacio">Tu catálogo está vacío. Agrégalo desde Más → Catálogo.</div>',
         act: {
           'cat-add': (a, el) => {
             const x = a.store.catalogo.find(c => c.id === el.dataset.id), st = estado(a), m = st.draft.moneda;
-            const it = { ...nuevoItem(st), descripcion: x.nombre, precio: x.precio, alicuota: x.alicuota };
+            const enBs = x.moneda === 'USD' || x.moneda === 'EUR' ? priceFromForeign(x.precio, x.moneda, rateOf(x.moneda)).precio : x.precio;   // dólares/euros → Bs. a la tasa BCV
+            const it = { ...nuevoItem(st), descripcion: x.nombre, precio: enBs, alicuota: x.alicuota };
             st.draft.items.push(isForeign(m) ? repriceItems([it], m)[0] : it);
             a.cerrarHoja(); a.render(); a.toast('Ítem agregado');
           },

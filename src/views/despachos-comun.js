@@ -3,6 +3,8 @@ import { esc, ico, fechaCorta, hora } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 import { DPC_MOTIVOS, dpcTotales, dpcPesoLinea, dpcSubtotal } from '../lib/despacho-core.js';
 import { tipoVehiculoEtq } from '../lib/despachos-form.js';
+/** Bloque de hasta tres líneas (la primera en negrita): vehículo = tipo · marca y modelo · placa y N.º de transporte; conductor = nombre · identificación y licencia · contacto. */
+const lineas = ls => ls.filter(Boolean).map((t, i) => `<div class="dp-lin${i ? '' : ' dp-lin1'}">${esc(t)}</div>`).join('');
 
 /* ---------- formatos ---------- */
 const nf = (min, max) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: min, maximumFractionDigits: max });
@@ -66,8 +68,8 @@ export function documentoHtml(doc) {
     <section class="dp-caja" aria-label="Destinatario"><h3 class="dp-et">Destinatario</h3>${dato('Nombre o razón social', doc.destinatario?.nombre)}${dato('RIF / CI', doc.destinatario?.rif)}${dato('Dirección de destino', doc.direccionDestino)}</section>
     <section class="dp-caja" aria-label="Traslado, vehículo y conductor">
       <h3 class="dp-et">Traslado</h3>${dato('Motivo del traslado', motivoTexto(doc))}${dato('Factura', textoFactura(doc))}
-      <h3 class="dp-et dp-et2">Vehículo</h3>${tipoVehiculoEtq(tr.tipoVehiculo) ? dato('Tipo', tipoVehiculoEtq(tr.tipoVehiculo)) : dato('Vehículo', tr.vehiculo)}${dato('Marca', tr.marca)}${dato('Modelo', tr.modelo)}${dato('Placa', tr.placa)}${dato('Nº de transporte', tr.numeroTransporte)}
-      <h3 class="dp-et dp-et2">Conductor</h3>${dato('Nombre', tr.conductorNombre)}${dato('Identificación', tr.conductorCedula)}${dato('Tipo de licencia', tr.licencia)}${dato('Nro. de contacto', tr.contacto)}
+      <h3 class="dp-et dp-et2">Vehículo</h3>${lineas([tipoVehiculoEtq(tr.tipoVehiculo) || tr.vehiculo, [tr.marca, tr.modelo].filter(Boolean).join(' '), [tr.placa && `Placa ${tr.placa}`, tr.numeroTransporte && `N.º de transporte ${tr.numeroTransporte}`].filter(Boolean).join(' · ')])}
+      <h3 class="dp-et dp-et2">Conductor</h3>${lineas([tr.conductorNombre, [tr.conductorCedula, tr.licencia].filter(Boolean).join(' - '), tr.contacto && `Contacto ${tr.contacto}`])}
     </section>
     <h3 class="dp-et dp-et3">Ítems trasladados</h3>
     <ul class="dp-items" aria-label="Ítems trasladados">${items || '<li class="dp-vacio">Sin ítems todavía.</li>'}</ul>

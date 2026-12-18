@@ -98,7 +98,7 @@ function filaRif({ tipos, tipo, num, ent, entTipo, ek, f, et, max, qr }) {
   return `<div class="dp-rif ${qr ? 'con-qr' : ''}"><label class="campo"><span>Tipo</span><select data-f="${f}t" data-in="${entTipo}" aria-label="Tipo de documento de ${esc(et)}">${opts(tipos.map(t => [t, t]), tipo)}</select></label>
     <label class="campo"><span>${esc(et)}</span><input type="text" inputmode="numeric" data-f="${f}n" data-in="${ent}" data-ek="${ek}" value="${esc(num)}" maxlength="${max}" autocomplete="off" placeholder="Solo números"></label>${qr ? `<button type="button" class="btn-qr" data-act="${qr}" aria-label="Escanear el código QR: ${esc(et)}">${ico('escanear', 'width="22" height="22"')}</button>` : ''}</div>${slotErr(ek)}`;
 }
-const consultaHtml = (r, lbl) => (r ? `<div class="dp-consulta ${r.ok ? 'ok' : 'no'}" role="status">${esc(r.msg)}</div>` : '');
+const consultaHtml = (r, lbl) => (r?.cargando ? '<div class="dp-consulta buscando" role="status"><span class="spin" aria-hidden="true"></span>Consultando…</div>' : r ? `<div class="dp-consulta ${r.ok ? 'ok' : 'no'}" role="status">${esc(r.msg)}</div>` : '');
 function paso1(app, st, c) {
   const { factura, p } = c, conFac = !!factura;
   const emisor = grupo('Emisor', 'Quien despacha la mercancía.', `${dato('Nombre o razón social', conFac ? factura.emisor.nombre : p.nombre)}${dato('RIF', conFac ? factura.emisor.rif : p.rif)}
@@ -210,7 +210,8 @@ function refrescar(app) {
   if (lic) { const l = dpcLicencia(st.veh.tipoVehiculo); lic.innerHTML = l ? `Licencia requerida: <b>${esc(FM.licenciaTexto(st.veh.tipoVehiculo))}</b> · según el tipo de vehículo` : 'La licencia se determina según el tipo de vehículo.'; }
   const cdir = root.querySelector('[data-slot="cdir"]'); if (cdir) cdir.textContent = st.direccion.length >= 200 ? `${st.direccion.length}/250` : '';
   for (const [k, btn] of [['dest', 'consultar-dest'], ['cond', 'consultar-cond']]) {
-    const b = root.querySelector(`[data-act="${btn}"]`); if (b) b.disabled = FM.soloDigitos(k === 'dest' ? st.destNum : st.cond.num).length < (k === 'dest' ? 7 : 6);
+    const b = root.querySelector(`[data-act="${btn}"]`);
+    if (b) { const carga = !!st.consulta[k]?.cargando; b.disabled = carga || FM.soloDigitos(k === 'dest' ? st.destNum : st.cond.num).length < (k === 'dest' ? 7 : 6); b.setAttribute('aria-busy', String(carga)); const t = carga ? '<span class="spin" aria-hidden="true"></span>Consultando' : 'Consultar'; if (b.dataset.t !== t) { b.innerHTML = t; b.dataset.t = t; } }
     const s = root.querySelector(`[data-slot="consulta-${k}"]`); if (s) s.innerHTML = consultaHtml(st.consulta[k]);
   }
   const cta = root.querySelector('[data-slot="cta"]'); if (cta) cta.innerHTML = ctaHtml(st, c);
@@ -346,16 +347,24 @@ export const despachoNuevo = {
     'qr-dest': app => escanearCampo(app, { tipo: 'rif', alLeer: rif => { const st = estado(app), [t, n] = partirRif(rif); st.destTipo = t; st.destNum = n; st.consulta.dest = null; app.render(); app.s.dpn && estado(app) && document.querySelector('#vista [data-act="consultar-dest"]')?.click(); } }),
     'qr-cond': app => escanearCampo(app, { tipo: 'cedula', alLeer: ci => { const st = estado(app), [t, n] = partirRif(ci); st.cond.tipo = t; st.cond.num = n; st.consulta.cond = null; app.render(); document.querySelector('#vista [data-act="consultar-cond"]')?.click(); } }),
     'consultar-dest': app => {
-      const st = estado(app), r = app.despachos.consultar(FM.armarRif(st.destTipo, st.destNum));
-      if (r) { st.destNombre = r.nombre.slice(0, 150); if (r.domicilio && !st.direccion.trim()) st.direccion = r.domicilio.slice(0, 250); st.consulta.dest = { ok: true, msg: 'Datos completados.' }; }
-      else st.consulta.dest = { ok: false, msg: 'No encontramos ese RIF o cédula: escribe el nombre.' };
-      app.render();
+      const st = estado(app); if (st.consulta.dest?.cargando) return;
+      st.consulta.dest = { cargando: true }; app.render();
+      setTimeout(() => {   // demostración: tarda lo bastante para ver el indicador de carga
+        const r = app.despachos.consultar(FM.armarRif(st.destTipo, st.destNum));
+        if (r) { st.destNombre = r.nombre.slice(0, 150); if (r.domicilio && !st.direccion.trim()) st.direccion = r.domicilio.slice(0, 250); st.consulta.dest = { ok: true, msg: 'Datos completados.' }; }
+        else st.consulta.dest = { ok: false, msg: 'No encontramos ese RIF o cédula: escribe el nombre.' };
+        app.render();
+      }, 900);
     },
     'consultar-cond': app => {
-      const st = estado(app), r = app.despachos.consultar(FM.armarCedula(st.cond.tipo, st.cond.num));
-      if (r) { st.cond.nombre = r.nombre.slice(0, 150); st.consulta.cond = { ok: true, msg: 'Datos completados.' }; }
-      else st.consulta.cond = { ok: false, msg: 'No encontramos esa cédula: escribe el nombre.' };
-      app.render();
+      const st = estado(app); if (st.consulta.cond?.cargando) return;
+      st.consulta.cond = { cargando: true }; app.render();
+      setTimeout(() => {
+        const r = app.despachos.consultar(FM.armarCedula(st.cond.tipo, st.cond.num));
+        if (r) { st.cond.nombre = r.nombre.slice(0, 150); st.consulta.cond = { ok: true, msg: 'Datos completados.' }; }
+        else st.consulta.cond = { ok: false, msg: 'No encontramos esa cédula: escribe el nombre.' };
+        app.render();
+      }, 900);
     },
     siguiente: app => {
       const st = estado(app), c = calc(app, st);
