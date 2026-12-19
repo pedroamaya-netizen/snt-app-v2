@@ -327,14 +327,6 @@
       "nota": "Habilitada también para cuentas de empresa, como en la web. La app oficial la bloquea en sesión de empresa (servidor 403): diferencia por llevar a los líderes."
     },
     {
-      "id": "pago-medio-banco",
-      "app": "Nueva factura · medio de pago y banco (paso 3)",
-      "muestra": null,
-      "web": "/invoicing/new",
-      "estado": "igual",
-      "nota": "Medios por forma de pago igual que la web: Bolívares (transferencia, pago móvil, punto de venta, efectivo), Divisas (transferencia en divisas, efectivo en divisas), Mixto (todos). El banco es opcional y no aplica al efectivo. Aparece en el resumen, el documento y el detalle."
-    },
-    {
       "id": "permisos-facturacion",
       "app": "Permisos de facturación (pantalla «Sin permiso»)",
       "muestra": null,

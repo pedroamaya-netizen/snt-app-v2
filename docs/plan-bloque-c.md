@@ -25,7 +25,7 @@ Alcance pedido el 18/12: cálculo local de las declaraciones **99016, IGTF 99021
 - Pruebas: todos los casos del equipo + bordes (cero, negativos, topes, redondeo a 2 decimales al presentar).
 
 ## Fase 2 — IGTF 99021 y envite 99022 (2 semanas)
-- **IGTF 99021**: base = pagos en divisas ya registrados en facturas (ya guardamos medio de pago, moneda y el IGTF por línea de pago en Facturar). Resumen por mes, conciliación contra facturas emitidas y notas (el criterio de notas queda según la norma pendiente que ya documenta el README).
+- **IGTF 99021**: base = pagos en divisas ya registrados en facturas (ya guardamos forma de pago, moneda y el IGTF por línea de pago en Facturar). Resumen por mes, conciliación contra facturas emitidas y notas (el criterio de notas queda según la norma pendiente que ya documenta el README).
 - **Envite 99022**: cálculo local con entradas manuales y datos de ejemplo; sin integración con ningún sistema de juegos.
 - Ambas con pestaña «Detalle» (qué facturas/pagos suman) para poder auditar el número.
 - Pruebas: reconciliación (suma del detalle = casilla), casos con IGTF mixto multi-divisa.

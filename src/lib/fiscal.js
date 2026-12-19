@@ -129,18 +129,12 @@ export function formatearRif(r) {
 export function terminalRif(r) { const d = String(r ?? '').replace(/\D/g, ''); return d ? d.slice(-1) : null; }
 
 /* ---------- Factura / proforma: cálculo ---------- */
-/* Medio de pago y banco — mismos textos que la web (snt-web). El banco aplica a transferencias, pago móvil y punto de venta. */
-export const MEDIOS_BS = ['Transferencia bancaria', 'Pago móvil', 'Punto de venta', 'Efectivo'];
-export const MEDIOS_DIVISAS = ['Transferencia en divisas', 'Efectivo en divisas'];
-export const mediosDe = forma => forma === 'DIVISAS' ? MEDIOS_DIVISAS : forma === 'MIXTO' ? [...MEDIOS_BS, ...MEDIOS_DIVISAS] : MEDIOS_BS;
-export const medioPorDefecto = forma => mediosDe(forma)[0];
-export const medioLlevaBanco = m => !/^Efectivo/.test(String(m));
-/** Bancos de ejemplo para la demostración (el listado real lo trae el core). */
+/** Bancos de ejemplo para el pago de impuestos con planilla (no se usan en la factura). */
 export const BANCOS = ['Banco de Venezuela', 'Banesco', 'Banco Mercantil', 'BBVA Provincial', 'Banco Nacional de Crédito (BNC)', 'Banco del Tesoro', 'Banco Bicentenario',
   'Banplus', 'Banco Exterior', 'Banco Occidental de Descuento (BOD)', 'Bancaribe', 'Banco Activo', 'Banco Plaza', 'Banco Caroní', 'Sofitasa', 'Bancamiga',
   'Banco Fondo Común (BFC)', '100% Banco', 'Del Sur', 'Banco Venezolano de Crédito', 'Banco Agrícola de Venezuela', 'Mi Banco'];
 
-export const draftVacio = () => ({ receptor: { rif: '', nombre: '', contribuyente: true }, items: [], promociones: [], pago: { divisa: 'USD', monto: '', lineas: [{ divisa: 'USD', monto: '' }], formaPago: 'BOLIVARES', medioPago: 'Transferencia bancaria', banco: '', condicionPago: 'CONTADO', diasCredito: '' }, referencia: 'USD', moneda: 'BS' });
+export const draftVacio = () => ({ receptor: { rif: '', nombre: '', contribuyente: true }, items: [], promociones: [], pago: { divisa: 'USD', monto: '', lineas: [{ divisa: 'USD', monto: '' }], formaPago: 'BOLIVARES', condicionPago: 'CONTADO', diasCredito: '' }, referencia: 'USD', moneda: 'BS' });
 export const itemVacio = key => ({ key, descripcion: '', cantidad: '1', precio: '', alicuota: 'G', regalo: false });
 
 const itemBase = it => ({ key: it.key, descripcion: String(it.descripcion ?? ''), cantidad: String(it.cantidad ?? '0') || '0', precio: String(it.precio ?? ''), alicuota: it.alicuota || 'G' });
@@ -192,8 +186,6 @@ export function calcular(draft, ctx = {}) {
   // Los borradores anteriores no la traen: con montos en divisas son MIXTO.
   const forma = ['BOLIVARES', 'DIVISAS', 'MIXTO'].includes(pago.formaPago) ? pago.formaPago : (lineasPago.some(l => parseAmount(l.monto) > 0n) ? 'MIXTO' : 'BOLIVARES');
   const condicion = pago.condicionPago === 'CREDITO' ? 'CREDITO' : 'CONTADO';
-  const medio = mediosDe(forma).includes(pago.medioPago) ? pago.medioPago : medioPorDefecto(forma);
-  const banco = medioLlevaBanco(medio) && BANCOS.includes(pago.banco) ? pago.banco : '';
   const dias = Number(String(pago.diasCredito ?? '').replace(/\D/g, '')) || 0;
   const pagos = [];
   if (forma === 'MIXTO') {
@@ -234,7 +226,7 @@ export function calcular(draft, ctx = {}) {
   if (forma === 'MIXTO' && pagos.length === 0) errores.push('Escribe cuánto paga en divisas.');
   if (condicion === 'CREDITO' && !(dias > 0)) errores.push('Indica cuántos días de crédito das.');
 
-  return { tipo, lines, groups, base, iva, promos, promosTotal, neto, igtf, igtfBase, totalPagar, bsPagar, divisasPagarBs, divisa, divisaC, divisaBs, tasa, pagos, referencia, errores, forma, condicion, dias, medio, banco };
+  return { tipo, lines, groups, base, iva, promos, promosTotal, neto, igtf, igtfBase, totalPagar, bsPagar, divisasPagarBs, divisa, divisaC, divisaBs, tasa, pagos, referencia, errores, forma, condicion, dias };
 }
 
 /** Documento listo para guardar (números en Bs. con 2 decimales). El número y el control los asigna el almacén. */
@@ -253,7 +245,7 @@ export function construirDocumento(draft, ctx, emisor, ahoraIso = new Date().toI
       subtotal: aBs(c.base), ivaTotal: aBs(c.iva), porAlicuota: grupos, promociones: aBs(c.promosTotal), totalNeto: aBs(c.neto),
       igtf: aBs(c.igtf), totalPagar: aBs(c.totalPagar),
     },
-    pago: { formaPago: c.forma, medioPago: c.medio, banco: c.banco || null, condicionPago: c.condicion, diasCredito: c.condicion === 'CREDITO' ? c.dias : null, bs: aBs(c.bsPagar), divisa: c.divisa, divisaMonto: aBs(c.divisaC), divisaBs: aBs(c.igtfBase), tasa: formatRate(c.tasa).replace('.', '').replace(',', '.'),
+    pago: { formaPago: c.forma, condicionPago: c.condicion, diasCredito: c.condicion === 'CREDITO' ? c.dias : null, bs: aBs(c.bsPagar), divisa: c.divisa, divisaMonto: aBs(c.divisaC), divisaBs: aBs(c.igtfBase), tasa: formatRate(c.tasa).replace('.', '').replace(',', '.'),
       lineas: c.pagos.map(p => ({ divisa: p.divisa, monto: aBs(p.montoC), tasa: formatRate(rateOf(p.divisa, ctx.tasas)), bs: aBs(p.bs) })) },
     // El equivalente en divisas queda guardado en la factura: aunque cambie la tasa, no se recalcula.
     monedaReferencia: { codigo: c.referencia.codigo, tasa: c.referencia.tasa, totalDivisa: aBs(c.referencia.totalDivisa), fechaTasa: BCV_RATES_DATE },

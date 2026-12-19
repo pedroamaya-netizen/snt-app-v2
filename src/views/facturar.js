@@ -113,20 +113,6 @@ const FORMAS = [['BOLIVARES', 'Bolívares'], ['DIVISAS', 'Divisas'], ['MIXTO', '
 const segmento = (act, opciones, valor, aria) => `<div class="segmento" role="group" aria-label="${aria}">${opciones.map(([v, t]) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${valor === v}">${t}</button>`).join('')}</div>`;
 const selectorDivisa = (l, i) => `<div class="campo"><span>Divisa</span><button type="button" class="selector" data-act="elegir-pdivisa" data-i="${i}" aria-haspopup="dialog" aria-label="Divisa ${i + 1}: ${esc(nombreMoneda(l.divisa))}. Cambiar">${esc(l.divisa)}${ico('abajo', 'width="16" height="16"')}</button></div>`;
 
-/* Medio de pago (chips) y banco (selector), como en la web: el banco aplica a transferencia, pago móvil y punto de venta. */
-const medioHtml = c => `<div class="sub pago-et">Medio de pago</div>
-  <div class="chips" role="group" aria-label="Medio de pago">${F.mediosDe(c.forma).map(m => `<button type="button" class="chip" data-act="medio" data-v="${esc(m)}" aria-pressed="${c.medio === m}">${esc(m)}</button>`).join('')}</div>
-  ${F.medioLlevaBanco(c.medio) ? `<div class="campo" style="margin-top:12px"><span>Banco <small>(opcional)</small></span><button type="button" class="selector" data-act="elegir-banco" aria-haspopup="dialog" aria-label="Banco: ${esc(c.banco || 'sin elegir')}. Cambiar"><span class="${c.banco ? '' : 'ph'}">${esc(c.banco || 'Elegir banco')}</span>${ico('abajo', 'width="16" height="16"')}</button></div>` : ''}`;
-
-/** Hoja para elegir el banco (lista de demostración). */
-function hojaBanco(app, actual, alElegir) {
-  app.hoja({
-    titulo: 'Banco',
-    html: () => `<div class="grupo">${F.BANCOS.map(b => `<button type="button" class="menu-fila" data-act="banco-ok" data-b="${esc(b)}" ${b === actual ? 'aria-current="true"' : ''}><span><b>${esc(b)}</b></span></button>`).join('')}</div>
-      ${actual ? '<button type="button" class="btn sec2" data-act="banco-ok" data-b="" style="margin-top:12px">Quitar banco</button>' : ''}`,
-    act: { 'banco-ok': (a, el) => { a.cerrarHoja(); alElegir(el.dataset.b); } },
-  });
-}
 
 /* Pago, igual que «Cobrar y firmar» de la web: forma de pago (Bolívares · Divisas · Mixto) y condición (Contado · Crédito con días). */
 function pagoHtml(st, c, tipo) {
@@ -149,7 +135,6 @@ function pagoHtml(st, c, tipo) {
     : forma !== 'BOLIVARES' ? ' No se suma IGTF: solo lo perciben los contribuyentes especiales. Lo pagado en divisas queda registrado en la factura.' : '';
   return `<div class="card"><h2>Pago</h2>
     <div class="sub pago-et" id="pf-et">Forma de pago</div>${segmento('forma', FORMAS, forma, 'Forma de pago')}
-    ${medioHtml(c)}
     ${mixto}${soloDivisas}
     <div class="sub pago-et">Condición de pago</div>${segmento('condicion', CONDICIONES, c.condicion, 'Condición de pago')}
     ${credito}
@@ -165,7 +150,7 @@ function revisionHtml(st, c) {
     : f('En bolívares', money(c.bsPagar)) + (c.pagos.length ? c.pagos.map(p => f(`En ${esc(p.divisa)}`, `${F.fmtC(p.montoC)} ${esc(p.divisa)} (≈ ${money(p.bs)})`)).join('') : f('En divisas', '—'));
   return `<div class="card revision"><h2>${st.tipoDoc === 'PROFORMA' ? 'Revisa antes de guardar' : 'Revisa antes de firmar'}</h2>
     ${f('Cliente', `${esc(r.nombre || '—')}<br><small>${esc(r.rif || '')}</small>`)}
-    ${f('Forma de pago', esc(FORMAS.find(x => x[0] === c.forma)[1]))}${f('Medio de pago', esc(c.medio))}${c.banco ? f('Banco', esc(c.banco)) : ''}${detalle}
+    ${f('Forma de pago', esc(FORMAS.find(x => x[0] === c.forma)[1]))}${detalle}
     ${f('Condición', c.condicion === 'CREDITO' ? `Crédito · ${c.dias || '—'} días` : 'Contado')}
     <div class="fila total"><span class="k">${c.igtf > 0n ? 'Total con IGTF' : 'Total a pagar'}</span><span class="v num">${money(c.totalPagar)}</span></div>
   </div>
@@ -437,9 +422,7 @@ export default {
       const st = estado(app);
       hojaMoneda(app, { titulo: 'Moneda de la factura', actual: st.draft.moneda, opciones: CURRENCY_OPTIONS, alElegir: c => { st.draft.moneda = c; st.draft.items = repriceItems(st.draft.items, c); if (isForeign(c)) st.draft.referencia = c; app.render(); } });
     },
-    forma: (app, el) => { const st = estado(app), p = st.draft.pago, v = el.dataset.v; if (p.formaPago === v) return; p.formaPago = v; if (!F.mediosDe(v).includes(p.medioPago)) { p.medioPago = F.medioPorDefecto(v); p.banco = ''; } p.lineas = [{ divisa: p.lineas[0]?.divisa ?? 'USD', monto: '' }]; st.draft.referencia = p.lineas[0].divisa; app.render(); },
-    medio: (app, el) => { const p = estado(app).draft.pago; p.medioPago = el.dataset.v; if (!F.medioLlevaBanco(p.medioPago)) p.banco = ''; app.render(); },
-    'elegir-banco': app => { const p = estado(app).draft.pago; hojaBanco(app, p.banco, b => { p.banco = b; app.render(); }); },
+    forma: (app, el) => { const st = estado(app), p = st.draft.pago, v = el.dataset.v; if (p.formaPago === v) return; p.formaPago = v; p.lineas = [{ divisa: p.lineas[0]?.divisa ?? 'USD', monto: '' }]; st.draft.referencia = p.lineas[0].divisa; app.render(); },
     condicion: (app, el) => { estado(app).draft.pago.condicionPago = el.dataset.v; app.render(); },
     'dias-q': (app, el) => { estado(app).draft.pago.diasCredito = el.dataset.v; app.render(); },
     'elegir-pdivisa': (app, el) => {

@@ -93,7 +93,7 @@ export function pdfDocumento(d, { logo = null } = {}) {
   // Pago a la izquierda del bloque de totales
   if (!prof && d.pago) {
     const pg = d.pago, forma = { BOLIVARES: 'Bolívares', DIVISAS: 'Divisas', MIXTO: 'Mixto' }[pg.formaPago] ?? pg.formaPago, y0 = h.y;
-    h.y = yAntes; const ps = [['Forma de pago', forma], pg.medioPago ? ['Medio de pago', pg.medioPago] : null, pg.banco ? ['Banco', pg.banco] : null, ['Condición', pg.condicionPago === 'CREDITO' ? `Crédito a ${pg.diasCredito} días` : 'Contado']].filter(Boolean);
+    h.y = yAntes; const ps = [['Forma de pago', forma], ['Condición', pg.condicionPago === 'CREDITO' ? `Crédito a ${pg.diasCredito} días` : 'Contado']].filter(Boolean);
     ps.forEach(([k, v], i) => { h.p.texto(h.M, h.y + 9 + i * 13, `${k}:`, { size: 8.5, color: GRIS }); h.p.texto(h.M + 78, h.y + 9 + i * 13, String(v), { size: 8.5 }); });
     h.y = Math.max(y0, yAntes + ps.length * 13 + 6);
   }

@@ -26,22 +26,25 @@ const crearApp = () => {
 const EMISOR = { rif: 'J-50123456-7', nombre: 'Comercial Demo, C.A.', domicilio: 'Caracas' };
 const draft = extra => ({ ...F.draftVacio(), receptor: { rif: 'J-30456789-1', nombre: 'Cliente, C.A.', contribuyente: true }, items: [{ key: 1, descripcion: 'Silla', cantidad: '1', precio: '100,00', alicuota: 'G', regalo: false }], ...extra });
 
-/* ---------- A1 · medio de pago y banco ---------- */
-test('medio de pago: lista por forma de pago, banco solo si aplica, y queda en el documento', () => {
-  assert.deepEqual(F.mediosDe('BOLIVARES'), ['Transferencia bancaria', 'Pago móvil', 'Punto de venta', 'Efectivo']);
-  assert.deepEqual(F.mediosDe('DIVISAS'), ['Transferencia en divisas', 'Efectivo en divisas']);
-  assert.equal(F.mediosDe('MIXTO').length, 6);
-  assert.equal(F.medioLlevaBanco('Efectivo'), false);
-  assert.equal(F.medioLlevaBanco('Efectivo en divisas'), false);
-  assert.equal(F.medioLlevaBanco('Pago móvil'), true);
+/* ---------- A1 · la factura NO lleva «Medio de pago» ni «Banco» (no forman parte del producto) ---------- */
+test('factura: solo forma de pago, condición, monto en divisas e IGTF; sin medio de pago ni banco en el borrador, el cálculo ni el documento', () => {
   const base = F.draftVacio().pago;
+  assert.ok(!('medioPago' in base) && !('banco' in base));
+  assert.ok(!['mediosDe', 'medioPorDefecto', 'medioLlevaBanco', 'MEDIOS_BS', 'MEDIOS_DIVISAS'].some(k => k in F));
   const doc = F.construirDocumento(draft({ pago: { ...base, medioPago: 'Pago móvil', banco: 'Banesco' } }), { tipo: 'ORDINARIO' }, EMISOR, '2026-12-18T10:00:00-04:00');
-  assert.equal(doc.pago.medioPago, 'Pago móvil'); assert.equal(doc.pago.banco, 'Banesco');
-  // un medio que no corresponde a la forma de pago vuelve al primero; el efectivo borra el banco; un banco inventado no pasa
-  const c1 = F.calcular(draft({ pago: { ...base, formaPago: 'BOLIVARES', medioPago: 'Efectivo en divisas' } }));
-  assert.equal(c1.medio, 'Transferencia bancaria');
-  assert.equal(F.calcular(draft({ pago: { ...base, medioPago: 'Efectivo', banco: 'Banesco' } })).banco, '');
-  assert.equal(F.calcular(draft({ pago: { ...base, medioPago: 'Pago móvil', banco: 'Banco Falso' } })).banco, '');
+  assert.ok(!('medioPago' in doc.pago) && !('banco' in doc.pago));
+  assert.equal(doc.pago.formaPago, 'BOLIVARES'); assert.equal(doc.pago.condicionPago, 'CONTADO');
+  const c = F.calcular(draft({ pago: { ...base, medioPago: 'Efectivo', banco: 'Banesco' } }));
+  assert.ok(!('medio' in c) && !('banco' in c));
+});
+test('las vistas de factura no mencionan medio de pago ni banco (el banco solo vive en el pago de impuestos con planilla)', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['src/views/facturar.js', 'src/views/emitidas.js', 'src/views/notas.js', 'src/lib/fiscal.js', 'src/lib/contrato.js']) {
+    const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.ok(!/medio de pago|medioPago|paymentMethod|Pago móvil|Punto de venta|Transferencia (bancaria|en divisas)|Efectivo/i.test(s), `${f} menciona el medio de pago`);
+  }
+  const enFactura = ['src/views/facturar.js', 'src/views/emitidas.js', 'src/views/notas.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n');
+  assert.ok(!/\bbanco\b|elegir-banco|BANCOS/i.test(enFactura));
 });
 
 /* ---------- A2 · importar catálogo ---------- */
@@ -276,12 +279,13 @@ import { validarLogo, MAX_LOGO } from '../src/lib/personalizacion.js';
 import { crearDespachos } from '../src/lib/despachos.js';
 const textoPdf = bytes => [...new TextDecoder('latin1').decode(bytes).matchAll(/<([0-9a-f]+)> Tj/g)].map(m => String.fromCharCode(...m[1].match(/../g).map(h => parseInt(h, 16)))).join('\n');
 const JPEG_1X1 = Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='), c => c.charCodeAt(0));
-test('PDF de factura: lleva emisor, cliente, líneas, medio de pago, banco, totales, firma y QR; la proforma dice «sin valor fiscal»', () => {
+test('PDF de factura: lleva emisor, cliente, líneas, forma y condición de pago, totales, firma y QR; la proforma dice «sin valor fiscal»', () => {
   const app = crearApp(), f = app.store.docs.find(d => d.tipo === 'FACTURA');
   const doc = { ...f, pago: { ...f.pago, medioPago: 'Pago móvil', banco: 'Banesco' }, firma: { metodo: 'PIN', firmante: 'Mariana Salas', fecha: '2026-12-02T10:00:00-04:00', certificado: 'CFE-1' } };
   const bytes = PD.pdfDocumento(doc), t = textoPdf(bytes);
   assert.equal(new TextDecoder('latin1').decode(bytes.slice(0, 8)), '%PDF-1.4');
-  for (const s of ['FACTURA', 'Comercial Demo, C.A.', 'Distribuidora Ávila, C.A.'.replace('Á', '\xc1'), 'Pago móvil'.replace('ó', '\xf3'), 'Banesco', 'TOTAL A PAGAR', 'Bs. 490,00', 'CFE-1', 'seniat://verificar?tipo=FACTURA', 'sin validez fiscal']) assert.ok(t.includes(s), `falta «${s}»`);
+  for (const s of ['FACTURA', 'Comercial Demo, C.A.', 'Distribuidora Ávila, C.A.'.replace('Á', '\xc1'), 'Forma de pago', 'TOTAL A PAGAR', 'Bs. 490,00', 'CFE-1', 'seniat://verificar?tipo=FACTURA', 'sin validez fiscal']) assert.ok(t.includes(s), `falta «${s}»`);
+  assert.ok(!/Medio de pago|Pago m\xf3vil|Banesco/.test(t), 'el PDF no lleva medio de pago ni banco');
   assert.ok(!new TextDecoder('latin1').decode(PD.pdfDocumento(doc)).includes('DCTDecode'));   // sin logo no hay imagen
   assert.ok(new TextDecoder('latin1').decode(PD.pdfDocumento(doc, { logo: { bytes: JPEG_1X1, pw: 1, ph: 1 } })).includes('DCTDecode'));
   const nc = textoPdf(PD.pdfDocumento(app.store.docs.find(d => d.tipo === 'NOTA_CREDITO'))); assert.ok(nc.includes('NOTA DE CR\xc9DITO') && nc.includes('DOCUMENTO QUE SE AJUSTA') && nc.includes('-Bs. 58,00'));
