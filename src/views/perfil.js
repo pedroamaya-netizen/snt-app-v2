@@ -4,6 +4,7 @@ import { esc, ico, iniciales, plural } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 import { carruselVideos } from './videos.js';
 import { cambiarEmpresa } from './empresas.js';
+import * as P from '../lib/permisos.js';
 
 const fila = (h, i, t, s, { off = false, accion = '' } = {}) => `<button type="button" class="menu-fila ${off ? 'off' : ''}" ${off ? 'disabled' : accion || `data-ir="${h}"`}><span class="ic">${ico(i)}</span><span><b>${t}</b><span class="sub">${s}</span></span>${off ? '' : ico('der', 'class="chev" width="18" height="18"')}</button>`;
 /* Fila de una sola línea (Soporte): icono, título y flecha; sin subtítulo. */
@@ -38,7 +39,9 @@ export default {
       <div class="sec">Administración del perfil</div>
       <div class="grupo">
         ${fila('#/perfil/actualizar', 'lapiz', 'Actualizar información', 'Correo, teléfonos y domicilios')}
+        ${emp ? fila('#/empresa', 'edificio', 'Mi empresa', 'Expediente, sucursales, accionistas y actividad') : ''}
         ${emp ? fila('#/perfil/autorizadas', 'perfil', 'Personas autorizadas', `${c.autorizadas.length} con acceso a la empresa`) : ''}
+        ${fila('', 'imagen', 'Personalización de documentos', app.personalizacion.logo() ? 'Con tu logo en los PDF' : 'Agrega tu logo a facturas y notas', { accion: 'data-act="logo"' })}
         ${fila('', 'candado', 'Cambio de clave', 'Actualiza tu clave de acceso', { accion: 'data-act="clave"' })}
       </div>
       <div class="sec">Mi cuenta</div>
@@ -63,8 +66,13 @@ export default {
         <p class="sub" style="margin:10px 0 8px">Solo para probar. En la app real el tipo de contribuyente lo asigna el SENIAT según el RIF y no se elige.</p>
         <div class="sub" style="margin:0 0 6px">Simular tipo de cuenta</div>
         <div class="chips" style="margin-bottom:12px">${[['natural', 'Persona natural'], ['empresa', 'Empresa']].map(([k, n]) => `<button type="button" class="chip" data-act="cuenta-tipo" data-v="${k}" aria-pressed="${(k === 'empresa') === emp}">${n}</button>`).join('')}</div>
+        ${emp ? `<div class="sub" style="margin:0 0 6px">Simular mi rol de facturación en la empresa</div>
+        <div class="chips" style="margin-bottom:12px">${P.ROLES.map(r => `<button type="button" class="chip" data-act="mi-rol" data-v="${r.id}" aria-pressed="${app.acceso.rol() === r.id}">${esc(r.label)}</button>`).join('')}</div>` : ''}
         <div class="sub" style="margin:0 0 6px">Simular tipo de contribuyente</div>
         <div class="chips">${Object.entries(F.TIPOS).map(([k, v]) => `<button type="button" class="chip" data-act="tipo" data-v="${k}" aria-pressed="${t === k}">${esc(v.nombre)}</button>`).join('')}</div>
+        <div class="sub" style="margin:12px 0 6px">Reloj de demostración · hoy es ${esc(new Date(app.hoy().getTime() - 4 * 3600e3).toISOString().slice(0, 10).split('-').reverse().join('/'))}</div>
+        <div class="chips"><button type="button" class="chip" data-act="reloj-mes">Avanzar al mes siguiente</button><button type="button" class="chip" data-act="reloj-hoy">Volver a hoy</button></div>
+        <p class="sub" style="margin:6px 0 0">Sirve para ver cómo se cierra un mes terminado en Libros.</p>
         <div class="acciones" style="margin-top:12px"><button type="button" class="btn linea" data-act="reiniciar-datos">${ico('reiniciar')} Datos de ejemplo</button>
           <button type="button" class="btn peligro" data-act="reiniciar-vacio">Reiniciar vacío</button></div>
         <p class="sub" style="margin:10px 0 0">Los datos viven solo en este navegador. Reiniciar borra los documentos y la numeración vuelve a 00000001.</p>
@@ -72,6 +80,10 @@ export default {
   },
   act: {
     salir: app => app.cerrarSesion?.(),
+    logo: app => hojaLogo(app),
+    'reloj-mes': app => { const base = Number(localStorage.getItem('snt-app.reloj')) || 0, hoyUtc = new Date(Date.now() + base), sig = new Date(Date.UTC(hoyUtc.getUTCFullYear(), hoyUtc.getUTCMonth() + 1, 5, 14)); localStorage.setItem('snt-app.reloj', String(sig.getTime() - Date.now())); app.render(); app.toast('El reloj avanzó al mes siguiente'); },
+    'reloj-hoy': app => { localStorage.removeItem('snt-app.reloj'); app.render(); app.toast('El reloj volvió a hoy'); },
+    'mi-rol': (app, el) => { app.acceso.simular(el.dataset.v, app.acceso.marcados().length ? app.acceso.marcados() : ['VER_FACTURAS', 'CREAR_FACTURAS']); app.render(); app.toast(`Tu rol: ${P.etiquetaRol(el.dataset.v)}`); },
     'cuenta-tipo': (app, el) => { app.store.setPerfil(el.dataset.v === 'natural' ? { rif: 'V-12345678-3', nombre: 'Mariana Salas' } : { rif: 'J-50123456-7', nombre: 'Comercial Demo, C.A.' }); app.render(); app.toast(el.dataset.v === 'natural' ? 'Simulando una persona natural' : 'Simulando una empresa'); },
     tipo: (app, el) => { app.store.setTipo(el.dataset.v); app.render(); app.toast(`Simulando contribuyente ${F.TIPOS[el.dataset.v].nombre}`); },
     'reiniciar-datos': app => { app.reiniciarTodo({ conDatos: true }); app.toast('Datos de ejemplo restaurados'); app.render(); },
@@ -302,31 +314,64 @@ export const perfilNotificaciones = {
 };
 
 /* ---------- Personas autorizadas (persona jurídica) ---------- */
+const VINCULOS = ['Representante legal', 'Autorizado', 'Contador'];
+const rolFactDe = x => x.rolFact ?? 'SOLO_VISUALIZACION';
+const permisosDe = x => P.permisosDeRol(rolFactDe(x), x.permisos ?? []);
+/** Selector de rol de facturación + permisos uno por uno cuando es «Personalizado». `est` = { rolFact, permisos }. */
+const rolesHtml = est => `<div class="sub" style="margin:4px 0 6px">Rol de facturación</div>
+  <div class="roles" role="radiogroup" aria-label="Rol de facturación">${P.ROLES.map(r => `<button type="button" role="radio" aria-checked="${est.rolFact === r.id}" aria-pressed="${est.rolFact === r.id}" class="rol" data-act="rolf" data-v="${r.id}"><span class="rol-pto"></span><span><b>${r.label}</b><span class="sub">${r.descripcion}</span></span></button>`).join('')}</div>
+  ${est.rolFact === 'PERSONALIZADO' ? `<div class="grupo permisos" style="margin-top:10px">${P.PERMISOS.map(q => `<label class="menu-fila perm"><span><b>${q.label}</b><span class="sub">${q.descripcion}</span></span><input type="checkbox" data-in="perm" data-id="${q.id}" ${est.permisos.includes(q.id) ? 'checked' : ''} ${q.id === 'VER_FACTURAS' ? '' : ''}></label>`).join('')}</div>` : ''}`;
 export const perfilAutorizadas = {
   tab: 'perfil',
   titulo: () => 'Personas autorizadas',
   atras: () => '#/perfil',
   html(app) {
-    const as = app.cuenta.obtener().autorizadas;
-    return `<p class="sub" style="margin:0 0 12px">Personas que pueden actuar en nombre de la empresa.</p>
-      <div class="grupo">${as.map(x => `<div class="menu-fila dir"><span class="ic">${ico('perfil')}</span><span><b>${esc(x.nombre)}</b><span class="sub">${esc(x.ci)} · ${esc(x.rol)}</span></span>
+    const as = app.cuenta.obtener().autorizadas, miRol = app.acceso.rol();
+    return `<div class="card"><h2>Tu acceso a la facturación</h2><div class="sub" style="margin:0 0 6px"><b>${esc(P.etiquetaRol(miRol))}</b> · ${plural(app.acceso.permisos().length, 'permiso', 'permisos')} de ${P.PERMISOS.length}</div>
+        <div class="chips-lista">${P.PERMISOS.map(q => `<span class="chip-ro ${app.acceso.tiene(q.id) ? 'si' : 'no'}">${app.acceso.tiene(q.id) ? '✓' : '✕'} ${q.label}</span>`).join('')}</div></div>
+      <p class="sub" style="margin:14px 0 12px">Personas que pueden actuar en nombre de la empresa. Toca una para cambiar lo que puede hacer en la facturación.</p>
+      <div class="grupo">${as.map(x => `<div class="menu-fila dir"><button type="button" class="persona" data-act="permisos" data-id="${esc(x.id)}"><span class="ic">${ico('perfil')}</span><span><b>${esc(x.nombre)}</b><span class="sub">${esc(x.ci)} · ${esc(x.rol)}</span><span class="sub">Facturación: ${esc(P.etiquetaRol(rolFactDe(x)))}</span></span></button>
         ${x.estado === 'Pendiente' ? '<span class="badge nd">Pendiente</span>' : ''}
         <button type="button" class="btn-ic chico" data-act="revocar" data-id="${esc(x.id)}" aria-label="Quitar acceso a ${esc(x.nombre)}">${ico('basura', 'width="18" height="18"')}</button></div>`).join('')}</div>
-      <button type="button" class="btn linea" data-act="invitar" style="margin-top:12px">${ico('plus')} Invitar usuario</button>`;
+      <button type="button" class="btn linea" data-act="invitar" style="margin-top:12px">${ico('plus')} Invitar usuario</button>
+      <div class="aviso" style="margin-top:12px">Demostración: los permisos se aplican en esta app (pantallas y botones). La empresa los administra en «Personas y accesos» de la web.</div>`;
   },
   act: {
     invitar: app => {
-      let ci = '', rol = ROLES[0], err = '';
+      const est = { ci: '', vinculo: VINCULOS[1], rolFact: 'SOLO_VISUALIZACION', permisos: ['VER_FACTURAS'], err: '' };
       app.hoja({
         titulo: 'Invitar usuario',
-        html: () => `<label class="campo"><span>Cédula</span><input type="text" inputmode="numeric" data-f="ac" data-in="ci" value="${esc(ci)}" placeholder="12345678" autocomplete="off" ${err ? 'class="malo"' : ''}></label>${err ? `<div class="err">${err}</div>` : ''}
-          <div class="sub" style="margin:4px 0 6px">Rol</div><div class="chips">${ROLES.map(r => `<button type="button" class="chip" data-act="rol" data-v="${r}" aria-pressed="${rol === r}">${r}</button>`).join('')}</div>
+        html: () => `<label class="campo"><span>Cédula</span><input type="text" inputmode="numeric" data-f="ac" data-in="ci" value="${esc(est.ci)}" placeholder="12345678" autocomplete="off" ${est.err ? 'class="malo"' : ''}></label>${est.err ? `<div class="err" role="alert">${esc(est.err)}</div>` : ''}
+          <div class="sub" style="margin:4px 0 6px">Vínculo con la empresa</div><div class="chips">${VINCULOS.map(r => `<button type="button" class="chip" data-act="vinc" data-v="${r}" aria-pressed="${est.vinculo === r}">${r}</button>`).join('')}</div>
+          ${rolesHtml(est)}
           <div class="aviso">La persona recibirá la invitación y tendrá acceso cuando la acepte.</div>
           <button type="button" class="btn" data-act="enviar">Enviar invitación</button>`,
-        entrada: { ci: (a, el) => { ci = el.value.replace(/\D/g, ''); } },
+        entrada: { ci: (a, el) => { est.ci = el.value.replace(/\D/g, ''); }, perm: (a, el) => { est.permisos = el.checked ? [...new Set([...est.permisos, el.dataset.id])] : est.permisos.filter(x => x !== el.dataset.id); } },
         act: {
-          rol: (a, el) => { rol = el.dataset.v; a.refrescarHoja(); },
-          enviar: a => { if (ci.length < 6 || ci.length > 9) { err = 'Escribe una cédula válida (6 a 9 dígitos).'; return a.refrescarHoja(); } a.cuenta.invitar(`V-${ci}`, rol); a.cerrarHoja(); a.render(); a.toast('Invitación enviada'); },
+          vinc: (a, el) => { est.vinculo = el.dataset.v; a.refrescarHoja(); },
+          rolf: (a, el) => { est.rolFact = el.dataset.v; a.refrescarHoja(); },
+          enviar: a => {
+            if (est.ci.length < 6 || est.ci.length > 9) { est.err = 'Escribe una cédula válida (6 a 9 dígitos).'; return a.refrescarHoja(); }
+            const pm = P.permisosDeRol(est.rolFact, est.permisos);
+            if (!pm.length) { est.err = 'Marca al menos un permiso.'; return a.refrescarHoja(); }
+            a.cuenta.invitar(`V-${est.ci}`, est.vinculo, est.rolFact, est.permisos); a.cerrarHoja(); a.render(); a.toast('Invitación enviada');
+          },
+        },
+      });
+    },
+    permisos: (app, el) => {
+      const x = app.cuenta.obtener().autorizadas.find(v => v.id === el.dataset.id); if (!x) return;
+      const est = { rolFact: rolFactDe(x), permisos: x.permisos?.length ? [...x.permisos] : [...permisosDe(x)], err: '' };
+      app.hoja({
+        titulo: `Permisos de ${x.nombre}`,
+        html: () => `<p class="sub" style="margin:0 0 8px">${esc(x.ci)} · ${esc(x.rol)}</p>${rolesHtml(est)}${est.err ? `<div class="err" role="alert">${esc(est.err)}</div>` : ''}<button type="button" class="btn" data-act="guardar" style="margin-top:14px">Guardar permisos</button>`,
+        entrada: { perm: (a, el2) => { est.permisos = el2.checked ? [...new Set([...est.permisos, el2.dataset.id])] : est.permisos.filter(q => q !== el2.dataset.id); } },
+        act: {
+          rolf: (a, el2) => { est.rolFact = el2.dataset.v; a.refrescarHoja(); },
+          guardar: a => {
+            if (!P.permisosDeRol(est.rolFact, est.permisos).length) { est.err = 'Marca al menos un permiso.'; return a.refrescarHoja(); }
+            a.cuenta.setPermisos(x.id, est.rolFact, est.permisos); a.cerrarHoja(); a.render(); a.toast('Permisos actualizados');
+          },
         },
       });
     },
@@ -341,3 +386,23 @@ export const perfilAutorizadas = {
     },
   },
 };
+
+/* ---------- Personalización: logo de los documentos ---------- */
+function hojaLogo(app) {
+  let err = '', ocupado = false;
+  app.hoja({
+    titulo: 'Personalización de documentos',
+    html: () => { const l = app.personalizacion.logo(); return `<p class="sub" style="margin:0 0 12px">Tu logo sale en los PDF de facturas, notas, proformas, despachos y retenciones, debajo del logo del SENIAT. Imagen PNG, JPEG o WebP de hasta 2 MB. Se guarda solo en este teléfono.</p>
+      <div class="logo-prev">${l ? `<img src="${l.dataUrl}" alt="Tu logo">` : '<span class="sub">Todavía no hay logo</span>'}</div>
+      ${l ? `<div class="sub" style="margin:8px 0 0">${esc(l.nombre)} · ${(l.bytes / 1024).toFixed(0)} KB</div>` : ''}
+      ${err ? `<div class="err" role="alert">${esc(err)}</div>` : ''}
+      <label class="btn linea file-btn" style="margin-top:14px">${ico('subir')} ${l ? 'Cambiar logo' : 'Elegir imagen'}<input type="file" accept="image/png,image/jpeg,image/webp" data-in="logo" hidden></label>
+      ${l ? '<button type="button" class="btn peligro" data-act="quitar-logo" style="margin-top:10px">Quitar logo</button>' : ''}`; },
+    entrada: { logo: async (a, el) => {
+      const f = el.files?.[0]; if (!f || ocupado) return; ocupado = true; err = '';
+      try { await a.personalizacion.guardarArchivo(f); a.toast('Logo guardado'); } catch (e) { err = e.message; }
+      ocupado = false; el.value = ''; a.render(); a.refrescarHoja();
+    } },
+    act: { 'quitar-logo': a => { a.personalizacion.quitar(); a.render(); a.refrescarHoja(); a.toast('Logo quitado'); } },
+  });
+}

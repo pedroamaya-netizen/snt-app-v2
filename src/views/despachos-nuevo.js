@@ -11,6 +11,7 @@ import { partirRif } from '../lib/directorio.js';
 import { DPC_TIPOS_VEHICULO, DPC_AYUDA_OTRO, dpcPesoRequerido, dpcCaracasIso, dpcLicencia } from '../lib/despacho-core.js';
 import * as FM from '../lib/despachos-form.js';
 import { TIPOS, MOTIVOS, qty, monto, pesoTxt, documentoHtml, norm, ligarBarra } from './despachos-comun.js';
+import { bloqueoCertificado } from './certificado.js';
 
 const LISTA = new Intl.ListFormat('es', { style: 'long', type: 'conjunction' });
 const slotErr = k => `<div class="err" data-err="${k}" aria-live="polite" hidden></div>`;
@@ -279,6 +280,7 @@ const entradaLineas = {
 
 /* ---------- firma ---------- */
 function hojaFirma(app) {
+  if (bloqueoCertificado(app)) return;
   const st = estado(app), c = calc(app, st), mal = Object.keys(c.v.errs)[0];
   if (mal) { st.paso = FM.pasoDeError(mal); st.intento[st.paso] = true; app.toast('Revisa los datos antes de firmar.', true); app.render(); return; }
   const f = { pin: '', error: '', busy: false };

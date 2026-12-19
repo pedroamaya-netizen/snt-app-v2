@@ -25,6 +25,8 @@ import { abrirEscaner } from './views/escaner.js';
 import { montarBarra } from './scrollbar.js';
 import { montarSelectores } from './selector.js';
 import { crearNotificaciones } from './lib/notificaciones.js';
+import { crearPush } from './lib/push.js';
+import { montarPush } from './views/push-banner.js';
 import { crearCartelera } from './lib/cartelera.js';
 import login, { mostrarSplash, saltarIntro } from './views/login.js';
 import { despachos, despachoNuevo, despachoDetalle } from './views/despachos.js';
@@ -33,12 +35,20 @@ import { recibidos, recibidoDetalle } from './views/recibidos.js';
 import { crearDespachos } from './lib/despachos.js';
 import { crearRetenciones } from './lib/retenciones.js';
 import { crearCompras } from './lib/compras.js';
+import { crearCierres } from './lib/cierres.js';
+import { crearAcceso } from './lib/permisos.js';
+import { crearCertificado } from './lib/certificado.js';
+import miCodigo from './views/mi-codigo.js';
+import empresaSuite from './views/empresa-suite.js';
+import { crearPersonalizacion } from './lib/personalizacion.js';
+import { certificado } from './views/certificado.js';
+import { sinPermiso } from './views/sin-permiso.js';
 
 const RUTAS = [
   [/^#\/inicio$/, inicio], [/^#\/estado-cuenta$/, estadoCuenta], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
   [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
   [/^#\/rif\/actualizar$/, rifActualizar], [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/vincular-empresa$/, vincularEmpresa], [/^#\/videos$/, videos], [/^#\/video\/([^/]+)$/, reproductor], [/^#\/reportar$/, reportar], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
-  [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
+  [/^#\/certificado$/, certificado], [/^#\/mi-codigo$/, miCodigo], [/^#\/empresa(?:\/(expediente|sucursales|accionistas|actividad))?$/, empresaSuite], [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
   [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
   [/^#\/recibidos$/, recibidos], [/^#\/recibido\/([^/]+)$/, recibidoDetalle],
 ];
@@ -57,7 +67,7 @@ let hojaActual = null, toastT = null;
 export const app = {
   store, F,
   s: {},                                   // estado en memoria de las vistas (borradores, filtros…)
-  hoy: () => new Date(),
+  hoy: () => new Date(Date.now() + (Number(localStorage.getItem('snt-app.reloj')) || 0)),   // el reloj de demostración (Perfil) puede adelantarse
   ir(h) { if (location.hash === h) render(); else location.hash = h; },
   render: () => render(),
   toast(msg, mal = false) {
@@ -76,6 +86,8 @@ const conSesion = () => { try { return localStorage.getItem(SESION) === '1'; } c
 function ruta() {
   if (!conSesion()) return { vista: login, p: [] };
   const h = location.hash || '#/inicio';
+  const falta = app.acceso.faltaPara(h);   // el rol de facturación manda: sin el permiso, la pantalla no se abre
+  if (falta) return { vista: sinPermiso(falta), p: [] };
   for (const [re, vista] of RUTAS) { const m = re.exec(h); if (m) return { vista, p: m.slice(1).map(x => (x == null ? x : decodeURIComponent(x))) }; }
   return { vista: inicio, p: [] };
 }
@@ -157,11 +169,17 @@ app.facturarDesdeDespacho = d => facturarDesdeDespacho(app, d);
 app.despachos = crearDespachos(app);
 app.retenciones = crearRetenciones(app);
 app.compras = crearCompras(app);
+app.cierres = crearCierres(app);
+app.acceso = crearAcceso(app);
+app.certificado = crearCertificado(app);
+app.personalizacion = crearPersonalizacion(app);
 app.cartelera = crearCartelera(app);
 app.cuenta = crearCuenta(app);
 app.avisos = crearAvisos(app);
+app.push = crearPush(app);
 app.notificaciones = crearNotificaciones(app);
-app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cartelera, app.notificaciones, app.cuenta];
+app.despachos.suscribir?.(ev => { if (ev.tipo === 'entrega-confirmada') { const d = app.despachos.obtener(ev.id); app.push.enviar({ categoria: 'despachos', titulo: 'Despacho entregado', texto: d ? `${d.tipoEtiqueta ?? 'Despacho'} Nº ${d.numero} para ${d.destinatario?.nombre ?? 'tu cliente'}.` : 'Se marcó como entregado.', ir: d ? `#/despacho/${d.id}` : '#/despachos', icono: 'camion' }); } });
+app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cierres, app.acceso, app.certificado, app.personalizacion, app.cartelera, app.push, app.notificaciones, app.cuenta];
 app.reiniciarTodo = ({ conDatos }) => { app.store.reiniciar({ conDatos }); app.modulos().forEach(m => m.reiniciar?.({ conDatos, modo: conDatos === true ? 'demo' : (conDatos || 'vacio') })); app.s = {}; };
 store.subscribe(() => { /* las vistas se repintan en cada acción */ });
 
@@ -170,5 +188,6 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearc
 const sinSplash = new URLSearchParams(location.search).has('datos') || new URLSearchParams(location.search).has('sinsplash');
 if (sinSplash) saltarIntro();
 render();
+montarPush(app);
 if (!sinSplash) mostrarSplash($('telefono'));   // «La puerta»: sobre el Inicio o sobre la bienvenida
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

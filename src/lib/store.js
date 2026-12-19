@@ -7,6 +7,7 @@
  *  - Es una demostración: no hay firma ni conexión con el core; el catálogo móvil no controla stock (lo sincroniza el core).
  */
 import * as F from './fiscal.js';
+import * as CI from './catalogo-import.js';
 
 const CLAVE = 'snt-app.v1';
 
@@ -26,7 +27,7 @@ const CATALOGO_DEMO = [
 export const caracasIso = (d = new Date()) => new Date(d.getTime() - 4 * 3600e3).toISOString().slice(0, 19) + '-04:00';
 
 const vacio = () => ({
-  perfil: { ...PERFIL_DEMO }, catalogo: [], docs: [], contadores: { FACTURA: 0, NOTA_CREDITO: 0, NOTA_DEBITO: 0, PROFORMA: 0, control: 0 }, sembrado: false,
+  perfil: { ...PERFIL_DEMO }, catalogo: [], secciones: [], combos: [], docs: [], contadores: { FACTURA: 0, NOTA_CREDITO: 0, NOTA_DEBITO: 0, PROFORMA: 0, control: 0 }, sembrado: false,
 });
 
 export function crearAlmacen(storage = globalThis.localStorage, ahora = () => new Date()) {
@@ -38,6 +39,8 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
   const api = {
     get perfil() { return e.perfil; },
     get catalogo() { return e.catalogo; },
+    get secciones() { return e.secciones ?? []; },
+    get combos() { return e.combos ?? []; },
     get docs() { return e.docs; },
     get contadores() { return e.contadores; },
     subscribe(f) { oyentes.add(f); return () => oyentes.delete(f); },
@@ -50,10 +53,31 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
 
     /* Catálogo */
     guardarItem(it) {
-      const item = { id: it.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: String(it.nombre).trim(), precio: String(it.precio).trim(), alicuota: it.alicuota || 'G', categoria: it.categoria ?? '', moneda: ['USD', 'EUR'].includes(it.moneda) ? it.moneda : 'BS' };
+      const item = { id: it.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: String(it.nombre).trim(), precio: String(it.precio).trim(), alicuota: it.alicuota || 'G', categoria: it.categoria ?? '', seccion: String(it.seccion ?? '').trim(), codigo: String(it.codigo ?? '').trim(), moneda: ['USD', 'EUR'].includes(it.moneda) ? it.moneda : 'BS' };
+      if (item.seccion) api.crearSeccion(item.seccion, false);
       e.catalogo = e.catalogo.some(x => x.id === item.id) ? e.catalogo.map(x => (x.id === item.id ? item : x)) : [...e.catalogo, item];
       guardar(); return item;
     },
+    /** Crea una sección (sin distinguir mayúsculas ni tildes). Devuelve el nombre con el que quedó. */
+    crearSeccion(nombre, persistir = true) {
+      const n = String(nombre).trim().slice(0, 60); if (n.length < 1) return '';
+      const ya = (e.secciones ??= []).find(x => CI.norm(x) === CI.norm(n)); if (ya) return ya;
+      e.secciones.push(n); if (persistir) guardar(); return n;
+    },
+    /** Importación del catálogo (CSV/Excel): filas ya validadas. duplicados: 'ACTUALIZAR' | 'AGREGAR'. */
+    importarCatalogo(validas, duplicados) {
+      const r = CI.aplicar(e.catalogo, e.secciones ?? [], validas, duplicados, () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      e.catalogo = r.catalogo; e.secciones = r.secciones; guardar(); return r;
+    },
+    /** Combos que usan un producto (para avisar antes de borrarlo). */
+    combosCon(productoId) { return (e.combos ?? []).filter(c => c.componentes.some(x => x.productoId === productoId)); },
+    guardarCombo(c) {
+      const combo = { id: c.id || 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: String(c.nombre).trim(), seccion: String(c.seccion ?? '').trim(), codigo: String(c.codigo ?? '').trim(), componentes: c.componentes.map(x => ({ productoId: x.productoId, cantidad: String(x.cantidad).trim() })) };
+      if (combo.seccion) api.crearSeccion(combo.seccion, false);
+      e.combos = (e.combos ?? []).some(x => x.id === combo.id) ? e.combos.map(x => (x.id === combo.id ? combo : x)) : [...(e.combos ?? []), combo];
+      guardar(); return combo;
+    },
+    borrarCombo(id) { e.combos = (e.combos ?? []).filter(x => x.id !== id); guardar(); },
     borrarItem(id) { e.catalogo = e.catalogo.filter(x => x.id !== id); guardar(); },
 
     /* Emisión: asigna número y control, y guarda el documento por valor. */
@@ -61,7 +85,7 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
       const c = e.contadores, tipo = doc.tipo;
       c[tipo] = (c[tipo] ?? 0) + 1;
       const numero = tipo === 'PROFORMA' ? `P-${String(c.PROFORMA).padStart(4, '0')}` : F.formatearNumero(c[tipo]);
-      const out = { ...doc, id: `${{ FACTURA: 'fac', NOTA_CREDITO: 'nc', NOTA_DEBITO: 'nd', PROFORMA: 'prf' }[tipo]}-${c[tipo]}`, numero, fechaEmision: fecha ?? caracasIso(ahora()) };
+      const out = { ...doc, id: `${{ FACTURA: 'fac', NOTA_CREDITO: 'nc', NOTA_DEBITO: 'nd', PROFORMA: 'prf' }[tipo]}-${c[tipo]}`, numero, fechaEmision: fecha ?? caracasIso(ahora()), registradoEl: new Date().toISOString() };
       if (tipo !== 'PROFORMA') { c.control += 1; out.numeroControl = F.formatearControl(c.control); }
       e.docs = [...e.docs, out];
       return out;
@@ -112,6 +136,7 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
       const modo = conDatos === true ? 'demo' : conDatos || null;
       if (e.perfil?.extremo && modo !== 'extremo') e.perfil = { ...e.perfil, nombre: PERFIL_DEMO.nombre, domicilio: PERFIL_DEMO.domicilio, extremo: undefined };
       e.catalogo = modo ? CATALOGO_DEMO.map(x => ({ ...x })) : []; e.sembrado = !!modo;
+      e.combos = modo && modo !== 'extremo' ? [{ id: 'k1', nombre: 'Combo de oficina', seccion: '', codigo: 'COMBO-01', componentes: [{ productoId: 'c1', cantidad: '2' }, { productoId: 'c2', cantidad: '1' }] }] : [];
       if (modo === 'extremo') { api._sembrarExtremo(); } else if (modo === 'uno') { api._sembrarUno(); } else if (modo === 'mil') { api._sembrarMuchos(1000); } else if (modo) api._sembrar();
       guardar();
     },

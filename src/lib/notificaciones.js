@@ -9,7 +9,7 @@ export function crearNotificaciones(app, storage = globalThis.localStorage) {
   const cuando = e => (e.dias === 0 ? 'vence hoy' : e.dias === 1 ? 'vence mañana' : e.dias > 1 ? `vence en ${e.dias} días` : e.dias === -1 ? 'venció ayer' : `venció hace ${-e.dias} días`);
   const api = {
     lista() {
-      const out = [];
+      const out = (app.push?.historial() ?? []).slice(0, 15).map(p => ({ id: p.id, tono: p.tono === 'ok' ? 'info' : p.tono, icono: p.icono ?? 'campana', titulo: p.titulo, texto: p.texto, ir: p.ir, push: true }));
       for (const e of app.cuenta?.pref('vencimientos') === false ? [] : (app.cartelera?.obtener().porPagar ?? [])) {
         if (e.estado === 'VENCIDA') out.push({ id: `venc-${e.id}`, tono: 'mal', icono: 'calendario', titulo: `${e.titulo} · ${cuando(e)}`, texto: 'Ponte al día cuanto antes para evitar sanciones.', ir: '#/cartelera' });
         else if (e.dias <= 15) out.push({ id: `prox-${e.id}`, tono: e.dias <= 7 ? 'aviso' : 'info', icono: 'calendario', titulo: `${e.titulo} ${cuando(e)}`, texto: `${e.detalle}. Fecha referencial.`, ir: '#/cartelera' });

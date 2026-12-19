@@ -10,7 +10,7 @@
  */
 import * as F from './fiscal.js';
 import {
-  dpcOperar, dpcVista, dpcEmitir, dpcAnular, dpcCitar, dpcAlFacturar, dpcCaracasIso, dpcNoSeAnula, dpcPuedeFacturar, dpcPeriodoCerrado,
+  dpcOperar, dpcVista, dpcEmitir, dpcAnular, dpcEntregar, dpcCitar, dpcAlFacturar, dpcCaracasIso, dpcNoSeAnula, dpcPuedeFacturar, dpcPeriodoCerrado,
 } from './despacho-core.js';
 
 const CLAVE = 'snt-app.despachos.v1';
@@ -53,6 +53,7 @@ export function crearDespachos(app, storage = globalThis.localStorage) {
   let cert = leer(CLAVE_FIRMA, null) ?? certNuevo();
   const claves = new Map();                 // clave de idempotencia → id
   const oyentes = new Set();
+  let pendE = null;                         // entrega en cuenta regresiva: { id, inicio, fin, ms, timer }
   let pend = null;                          // anulación en cuenta regresiva: { id, motivo, inicio, fin, ms, timer }
 
   const guardar = () => escribir(CLAVE, lista);
@@ -68,7 +69,7 @@ export function crearDespachos(app, storage = globalThis.localStorage) {
     getFactura,
     emisorDe: () => ({ rif: perfil().rif, nombre: perfil().nombre, domicilio: perfil().domicilio }),
     firmante: perfil().nombre || 'Usuario',
-    certificado: Object.assign(cert, { titular: perfil().nombre || cert.titular }),
+    certificado: Object.assign(cert, { titular: perfil().nombre || cert.titular, pin: app.certificado?.pinInterno?.() ?? PIN_DEMO }),
     ahora: fecha ?? ahora(),
     nuevoId: tipo => {
       const pre = tipo === 'GUIA_DESPACHO' ? 'gd' : 'oe';
@@ -153,6 +154,7 @@ export function crearDespachos(app, storage = globalThis.localStorage) {
     emitir(body) {
       const { clave: k, ...resto } = body ?? {};
       if (k && claves.has(k)) { const d = lista.find(x => x.id === claves.get(k)); if (d) return dpcVista(d); }
+      if (typeof resto.pin === 'string' && app.certificado?.pinInterno?.()) resto.pin = app.certificado.pinDe(resto.pin);   // el certificado nuevo firma con su propia clave
       let r;
       try { r = op('POST', '/dispatches', resto); } finally { guardarFirma(); }
       if (k) claves.set(k, r.id);
@@ -178,6 +180,25 @@ export function crearDespachos(app, storage = globalThis.localStorage) {
       if (!pend) return null;
       const p = pend; clearTimeout(p.timer); pend = null;
       try { const r = api.anular(p.id, p.motivo); avisar({ tipo: 'confirmada', id: p.id }); return r; } catch (e) { avisar({ tipo: 'error', id: p.id, error: e }); return null; }
+    },
+    /* ---- «Marcar entregada» con «Deshacer» (15 s): mientras corre, el documento sigue sin entregar ---- */
+    entregar(id) { const r = op('POST', `/dispatches/${encodeURIComponent(id)}/delivery`, {}); guardar(); avisar({ tipo: 'entregado', id }); return r; },
+    programarEntrega(id, ms = GRACIA_MS) {
+      if (pendE) throw new Error('Ya hay una entrega en curso: espera a que termine o deshazla.');
+      sincronizar();
+      if (!lista.some(x => x.id === id)) throw new Error('El despacho no existe.');
+      dpcEntregar(structuredClone(lista), id, ctx());                    // ensayo: lanza el mismo error que entregar, sin tocar nada
+      const inicio = Date.now();
+      pendE = { id, inicio, fin: inicio + ms, ms, timer: setTimeout(() => api.confirmarEntrega(), ms) };
+      avisar({ tipo: 'entrega-programada', id });
+      return api.entregaPendiente();
+    },
+    entregaPendiente() { return pendE ? { id: pendE.id, inicio: pendE.inicio, fin: pendE.fin, ms: pendE.ms } : null; },
+    deshacerEntrega() { if (!pendE) return false; const id = pendE.id; clearTimeout(pendE.timer); pendE = null; avisar({ tipo: 'entrega-deshecha', id }); return true; },
+    confirmarEntrega() {
+      if (!pendE) return null;
+      const p = pendE; clearTimeout(p.timer); pendE = null;
+      try { const r = api.entregar(p.id); avisar({ tipo: 'entrega-confirmada', id: p.id }); return r; } catch (e) { avisar({ tipo: 'entrega-error', id: p.id, error: e }); return null; }
     },
     suscribir(f) { oyentes.add(f); return () => oyentes.delete(f); },
 
@@ -208,6 +229,7 @@ export function crearDespachos(app, storage = globalThis.localStorage) {
 
     reiniciar({ conDatos = false } = {}) {
       if (pend) { clearTimeout(pend.timer); const id = pend.id; pend = null; avisar({ tipo: 'deshecha', id }); }
+      if (pendE) { clearTimeout(pendE.timer); const id = pendE.id; pendE = null; avisar({ tipo: 'entrega-deshecha', id }); }
       lista = []; cert = certNuevo(); claves.clear(); escribir(CLAVE_PESOS, {});
       if (conDatos && docsDe().length) { try { sembrar(); } catch { lista = []; } }
       guardar(); guardarFirma();

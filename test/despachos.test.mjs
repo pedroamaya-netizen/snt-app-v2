@@ -249,7 +249,8 @@ test('pantallas: lista, detalle y los 5 pasos del formulario se pintan completos
   for (const t of ['Emisor', 'Destinatario', 'Vehículo', 'Conductor', 'Ítems trasladados', 'Hora de emisión', 'Fecha de emisión', 'Nº de control', 'Este documento no da derecho a crédito fiscal. Emitido conforme a las Providencias Administrativas SNAT/2011/00071 y SNAT/2024/000102.', 'Descargar XML', 'Imprimir', 'Compartir', 'Seguimiento']) assert.ok(det.includes(t), t);
   assert.ok(det.indexOf('Vehículo') < det.indexOf('Ítems trasladados'));   // el traslado va antes del detalle de ítems
   assert.ok(det.indexOf('>Emisor<') < det.indexOf('>Destinatario<'));
-  assert.ok(!/Marcar entregada|borrador|cerrar sin factura|demostraci/i.test(det + lista));
+  assert.ok(!/borrador|cerrar sin factura|demostraci/i.test(det + lista));
+  assert.match(det, /Marcar entregada/);   // pedido del 18/12: se marca entregada con 15 s para deshacer (antes no existía)
   assert.match(vDetalle.html(app, ['no-hay']), /No se encontró/);
   const st = () => app.s.dpn;
   for (let paso = 0; paso < 5; paso++) {

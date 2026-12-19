@@ -1,9 +1,10 @@
 /* Despachos: lista con búsqueda y filtros, y detalle del documento (XML, imprimir, compartir, facturar y anular con «Deshacer»).
  * El formulario de emisión por pasos vive en despachos-nuevo.js. Las reglas salen de lib/despacho-core.js a través de app.despachos. */
 import { esc, ico, fechaCorta, hora, nombrePeriodo, periodoDe } from '../ui.js';
-import { dpcPuedeFacturar } from '../lib/despacho-core.js';
+import { dpcPuedeFacturar, dpcPuedeEntregar } from '../lib/despacho-core.js';
 import { TIPOS, badgeTipo, estadoBadges, documentoHtml, motivoTexto, rotulo, contar, norm, ligarBarra } from './despachos-comun.js';
 import { GRACIA_MS } from '../lib/despachos.js';
+import { bajarPdf } from './descargas.js';
 
 export { despachoNuevo } from './despachos-nuevo.js';
 
@@ -71,6 +72,7 @@ function seguimiento(app, d) {
   else if (d.factura) pasos.push({ ok: true, t: `${d.origenFactura ? 'Entrega de la factura' : 'Facturada en la factura'} ${d.factura.numero}`, s: fechaCorta(d.factura.fechaEmision), ir: app.store.doc(d.factura.id) ? `#/doc/${d.factura.id}` : '' });
   else if (d.facturacion === 'PENDIENTE') pasos.push({ t: 'Pendiente por facturar', s: 'La factura debe indicar el número y la fecha de este documento.' });
   else pasos.push({ t: 'No se factura', s: 'Traslado sin venta.' });
+  if (d.vigencia !== 'ANULADA') pasos.push(d.entregadaEn ? { ok: true, t: 'Entregada', s: `${fechaCorta(d.entregadaEn)} · ${hora(d.entregadaEn)}` } : { t: 'En camino', s: 'Márcala como entregada cuando llegue a su destino.' });
   return `<div class="sec no-imprimir">Seguimiento</div><ol class="linea-tiempo no-imprimir">${pasos.map(p => {
     const cuerpo = `<span class="lt-t"><b>${esc(p.t)}</b>${p.s ? `<span class="sub">${esc(p.s)}</span>` : ''}</span>`;
     return `<li class="${p.ok ? 'ok' : p.mal ? 'mal' : ''}"><i aria-hidden="true">${p.ok ? ico('check', 'width="12" height="12" stroke-width="3"') : ''}</i>${p.ir ? `<button type="button" data-ir="${p.ir}">${cuerpo}${ico('der', 'width="16" height="16"')}</button>` : `<div>${cuerpo}</div>`}</li>`;
@@ -87,6 +89,7 @@ export const despachoDetalle = {
     const d = app.despachos.obtener(id);
     if (!d) return '<div class="card vacio">No se encontró el despacho.</div>';
     const pend = app.despachos.anulacionPendiente(), enCurso = pend?.id === d.id, otra = pend && !enCurso;
+    const pendE = app.despachos.entregaPendiente(), entregando = pendE?.id === d.id, puedeEntregar = dpcPuedeEntregar(d) && !enCurso && !pendE;
     const anulada = d.vigencia === 'ANULADA', no = anulada ? null : app.despachos.noSeAnula(id);
     const puedeFacturar = !enCurso && dpcPuedeFacturar(d), cerrado = puedeFacturar && app.despachos.periodoCerrado(d), s = estD(app, id);
     const tp = TIPOS[d.tipo], facturaEnApp = d.factura && app.store.doc(d.factura.id);
@@ -106,8 +109,10 @@ export const despachoDetalle = {
       ${seguimiento(app, d)}
       <div class="acciones no-imprimir" style="margin-top:6px">
         <div class="acciones dos"><button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button><button type="button" class="btn linea" data-act="compartir">${ico('compartir')} Compartir</button></div>
-        <button type="button" class="btn sec2" data-act="xml">${ico('copiar')} Descargar XML</button>
-        ${!anulada && !no && !enCurso ? `<button type="button" class="btn peligro" data-act="anular" ${otra ? 'disabled' : ''}>Anular ${tp.label.toLowerCase()}</button>${otra ? '<p class="sub" style="margin:0">Hay otra anulación en curso: espera a que termine o deshazla.</p>' : ''}` : ''}
+        <button type="button" class="btn sec2" data-act="pdf">${ico('bajar')} PDF</button><button type="button" class="btn sec2" data-act="xml">${ico('copiar')} Descargar XML</button>
+        ${entregando ? '<div class="aviso warn"><b>Entrega en curso.</b> Usa «Deshacer» en la barra inferior para cancelarla; si termina, queda marcada como entregada.</div>' : ''}
+        ${puedeEntregar ? `<button type="button" class="btn" data-act="entregar">${ico('check')} Marcar entregada</button>` : ''}
+        ${!anulada && !no && !enCurso && !entregando ? `<button type="button" class="btn peligro" data-act="anular" ${otra ? 'disabled' : ''}>Anular ${tp.label.toLowerCase()}</button>${otra ? '<p class="sub" style="margin:0">Hay otra anulación en curso: espera a que termine o deshazla.</p>' : ''}` : ''}
         ${!anulada && no && NO_SE_ANULA[no] ? `<p class="sub" style="margin:0">${NO_SE_ANULA[no]}</p>` : ''}
       </div>`;
   },
@@ -119,6 +124,7 @@ export const despachoDetalle = {
       const texto = `${rotulo(d)} · ${d.destinatario?.nombre ?? ''} · ${motivoTexto(d)}`;
       try { if (navigator.share) await navigator.share({ title: `${TIPOS[d.tipo].label} Nº ${d.numero}`, text: texto }); else { await navigator.clipboard.writeText(texto); app.toast('Resumen copiado'); } } catch { /* cancelado */ }
     },
+    pdf: (app, el, ev, [id]) => bajarPdf(app, 'despacho', app.despachos.obtener(id)),
     xml: (app, el, ev, [id]) => {
       try { const d = app.despachos.obtener(id); descargar(new Blob([app.despachos.xml(id)], { type: 'application/xml' }), nombreArchivo(d, 'xml')); app.toast('XML descargado'); }
       catch { app.toast('No pudimos preparar el archivo. Inténtalo de nuevo.', true); }
@@ -129,6 +135,7 @@ export const despachoDetalle = {
       if (typeof app.facturarDesdeDespacho === 'function') app.facturarDesdeDespacho(d);
       else app.toast('Facturar desde un despacho todavía no está disponible.', true);
     },
+    entregar: (app, el, ev, [id]) => { try { app.despachos.programarEntrega(id); } catch (e) { app.toast(e.message, true); } },
     anular: (app, el, ev, [id]) => hojaAnular(app, id),
   },
   montar: app => ligarBarra(app),

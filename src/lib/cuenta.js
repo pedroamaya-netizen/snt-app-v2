@@ -21,8 +21,8 @@ const base = () => ({
   aprobada: 'e0',
   reportes: [],
   autorizadas: [
-    { id: 'a1', nombre: 'Mariana Salas', ci: 'V-12345678', rol: 'Representante legal', estado: 'Activa' },
-    { id: 'a2', nombre: 'Carlos Pérez', ci: 'V-87654321', rol: 'Autorizado', estado: 'Activa' },
+    { id: 'a1', nombre: 'Mariana Salas', ci: 'V-12345678', rol: 'Representante legal', rolFact: 'ADMINISTRADOR', estado: 'Activa' },
+    { id: 'a2', nombre: 'Carlos Pérez', ci: 'V-87654321', rol: 'Autorizado', rolFact: 'FACTURADOR', estado: 'Activa' },
   ],
 });
 
@@ -52,7 +52,9 @@ export function crearCuenta(app, storage = globalThis.localStorage) {
     verAprobada() { if (e.aprobada) api.set({ aprobada: null }); },
     enviarReporte(motivo, texto) { api.set({ reportes: [...e.reportes, { id: `r${Date.now()}`, motivo, texto, fecha: app.hoy().toISOString() }] }); },
     salirEmpresa(id) { api.set({ empresas: e.empresas.filter(x => x.id !== id) }); },
-    invitar(ci, rol) { api.set({ autorizadas: [...e.autorizadas, { id: `a${Date.now()}`, nombre: 'Invitación enviada', ci, rol, estado: 'Pendiente' }] }); },
+    invitar(ci, rol, rolFact = 'SOLO_VISUALIZACION', permisos = []) { api.set({ autorizadas: [...e.autorizadas, { id: `a${Date.now()}`, nombre: 'Invitación enviada', ci, rol, rolFact, permisos, estado: 'Pendiente' }] }); },
+    /** Cambia el rol de facturación de una persona (en «Personalizado», con los permisos marcados). */
+    setPermisos(id, rolFact, permisos = []) { api.set({ autorizadas: e.autorizadas.map(x => (x.id === id ? { ...x, rolFact, permisos } : x)) }); },
     revocar(id) { api.set({ autorizadas: e.autorizadas.filter(x => x.id !== id) }); },
     resumen: () => ({ direcciones: e.direcciones.length, sesiones: e.sesiones.length }),
     reiniciar() { e = base(); guardar(); },

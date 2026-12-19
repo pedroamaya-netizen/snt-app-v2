@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import * as F from '../src/lib/fiscal.js';
 import * as L from '../src/lib/libros.js';
 import { crearCompras, calcularDoc, construirLibro, lineasRetencionIva, lineasRetencionIslr, semilla } from '../src/lib/compras.js';
+import { crearCierres } from '../src/lib/cierres.js';
 import { crearRetenciones } from '../src/lib/retenciones.js';
+import { crearAcceso } from '../src/lib/permisos.js';
 import { crearAlmacen } from '../src/lib/store.js';
 import { recibidos, recibidoDetalle } from '../src/views/recibidos.js';
 import libros from '../src/views/libros.js';
@@ -13,7 +15,8 @@ const NOW = () => new Date('2026-12-17T15:00:00Z');
 function crearApp(tipo = 'ESPECIAL') {
   const store = crearAlmacen(memoria(), NOW); store.reiniciar({ conDatos: true }); store.setTipo(tipo);
   const app = { store, F, s: {}, hoy: NOW, toasts: [], toast(m, mal) { this.toasts.push([m, mal]); }, hoja(h) { this.hojaActual = h; }, refrescarHoja() {}, cerrarHoja() { this.hojaActual = null; }, ir(h) { this.destino = h; }, render() {} };
-  app.retenciones = crearRetenciones(app, memoria()); app.compras = crearCompras(app, memoria());
+  app.acceso = crearAcceso(app, memoria());
+  app.retenciones = crearRetenciones(app, memoria()); app.compras = crearCompras(app, memoria()); app.cierres = crearCierres(app, memoria());
   return app;
 }
 const cuenta = (h, re) => (h.match(re) ?? []).length;

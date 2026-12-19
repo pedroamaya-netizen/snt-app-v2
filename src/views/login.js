@@ -3,6 +3,7 @@
 import { esc, ico } from '../ui.js';
 import { logoS, logoPalabra, logoPuerta } from '../lib/logo.js';
 import { confirmarConRostro } from './rostro.js';
+import { crearCaptcha, captchaOk, codigoPorCorreo, faltasClaveCuenta, REGLAS_CLAVE_CUENTA, correoValido, identificacionValida, enmascararCorreo } from '../lib/login-cuenta.js';
 
 const USUARIO = 'snt-app.sesion.u';
 const reducido = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -70,9 +71,33 @@ const clave = s => `<section class="ent-clave login">
   <p class="sub" style="margin:-10px 0 22px">Factura, despacha y declara desde tu teléfono.</p>
   <label class="campo"><span>Usuario o correo</span><input type="text" data-f="u" data-in="usuario" value="${esc(s.usuario)}" autocomplete="username" inputmode="email" ${s.error && !s.usuario.trim() ? 'class="malo"' : ''}></label>
   <label class="campo"><span>Clave</span><input type="password" data-f="c" data-in="clave" value="${esc(s.clave)}" autocomplete="current-password" ${s.error && !s.clave ? 'class="malo"' : ''}></label>
+  <div class="captcha"><div class="cap-img">${(s.cap ??= crearCaptcha()).svg}</div><button type="button" class="btn linea chico" data-act="cap-nuevo" aria-label="Cambiar la imagen de verificación">${ico('reiniciar', 'width="18" height="18"')}</button></div>
+  <label class="campo"><span>Escribe los caracteres de la imagen</span><input type="text" data-f="cp" data-in="captcha" value="${esc(s.captcha ?? '')}" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
   ${s.error ? `<div class="err" role="alert">${esc(s.error)}</div>` : ''}
   <button type="button" class="btn" data-act="ingresar" style="margin-top:8px">Ingresar</button>
-  <div class="aviso" style="margin-top:18px"><b>Demostración.</b> Con cualquier usuario y clave se abre una sesión simulada de «Comercial Demo, C.A.». Nada llega a un servidor ni tiene validez fiscal.</div></section>`;
+  <div class="ent-enlaces"><button type="button" class="btn-texto" data-act="flujo" data-t="clave">¿Olvidaste tu clave?</button><button type="button" class="btn-texto" data-act="flujo" data-t="usuario">¿Olvidaste tu usuario?</button><button type="button" class="btn-texto" data-act="flujo" data-t="activar">Activar mi cuenta</button></div>
+  <div class="aviso" style="margin-top:18px"><b>Demostración.</b> Con cualquier usuario y clave se abre una sesión simulada de «Comercial Demo, C.A.». La imagen de verificación se genera aquí mismo. Nada llega a un servidor ni tiene validez fiscal.</div></section>`;
+
+/* ---------- Recuperar clave, recuperar usuario y activar cuenta (simulados: no se envía ningún correo) ---------- */
+const FLUJOS = {
+  clave: { titulo: 'Recupera tu clave', sub: 'Te enviamos un código al correo que tienes registrado.', boton: 'Enviar código' },
+  usuario: { titulo: 'Recupera tu usuario', sub: 'Confirma tus datos y te mostramos tu usuario.', boton: 'Buscar mi usuario' },
+  activar: { titulo: 'Activa tu cuenta', sub: 'Con el correo que registraste en el SENIAT creas tu usuario y tu clave.', boton: 'Enviar código' },
+};
+const nuevoFlujo = tipo => ({ tipo, fase: 'datos', id: '', correo: '', codigo: '', esperado: '', intentos: 0, usuario: '', clave: '', clave2: '', error: '' });
+const campoF = (rot, ent, val, extra = '') => `<label class="campo"><span>${rot}</span><input data-f="${ent}" data-in="${ent}" value="${esc(val)}" ${extra}></label>`;
+const flujo = s => {
+  const f = s.flujo, c = FLUJOS[f.tipo], dem = `<div class="aviso warn"><b>Demostración:</b> no se envía ningún correo. El código aparece aquí: <b class="num cod-demo">${esc(f.esperado)}</b></div>`;
+  const err = f.error ? `<div class="err" role="alert">${esc(f.error)}</div>` : '';
+  let cuerpo;
+  if (f.fase === 'datos') cuerpo = `${campoF('Cédula o RIF', 'fid', f.id, 'autocomplete="off" autocapitalize="characters" placeholder="V-12345678 o J-40123456-7"')}${campoF('Correo registrado', 'fcorreo', f.correo, 'type="email" inputmode="email" autocomplete="email"')}${err}<button type="button" class="btn" data-act="f-enviar">${c.boton}</button>`;
+  else if (f.fase === 'codigo') cuerpo = `<p class="sub" style="margin:0 0 12px">Escribe el código de 6 dígitos que enviamos a <b>${esc(enmascararCorreo(f.correo))}</b>.</p>${dem}${campoF('Código', 'fcodigo', f.codigo, 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"')}${err}<button type="button" class="btn" data-act="f-verificar">Continuar</button><button type="button" class="btn-texto centrado" data-act="f-reenviar">Reenviar el código</button>`;
+  else if (f.fase === 'nueva') cuerpo = `${f.tipo === 'activar' ? campoF('Usuario que quieres usar', 'fusuario', f.usuario, 'autocomplete="username" maxlength="40"') : ''}<label class="campo"><span>${f.tipo === 'activar' ? 'Clave' : 'Clave nueva'}</span><input type="password" data-f="fclave" data-in="fclave" value="${esc(f.clave)}" autocomplete="new-password"></label><label class="campo"><span>Repite la clave</span><input type="password" data-f="fclave2" data-in="fclave2" value="${esc(f.clave2)}" autocomplete="new-password"></label><p class="sub" style="margin:0 0 8px">Debe tener: ${REGLAS_CLAVE_CUENTA.map(r => r[1]).join(', ')}.</p>${err}<button type="button" class="btn" data-act="f-guardar">${f.tipo === 'activar' ? 'Activar cuenta' : 'Guardar clave nueva'}</button>`;
+  else cuerpo = f.tipo === 'usuario'
+    ? `<div class="aviso ok"><b>Tu usuario es</b><div class="num" style="font-size:20px;margin-top:4px">${esc(enmascarar(usuarioGuardado()))}</div><div class="sub" style="margin-top:6px">Por seguridad lo mostramos parcialmente. Demostración: usuario simulado.</div></div><button type="button" class="btn" data-act="f-fin">Volver a ingresar</button>`
+    : `<div class="aviso ok"><b>${f.tipo === 'activar' ? 'Cuenta activada' : 'Clave actualizada'}.</b> Ya puedes ingresar${f.tipo === 'activar' ? ` con el usuario <b>${esc(enmascarar(f.usuario))}</b>` : ''}.</div><button type="button" class="btn" data-act="f-fin">Volver a ingresar</button>`;
+  return `<section class="ent-clave login"><button type="button" class="btn-texto" data-act="f-volver" style="margin:0 0 8px">${ico('atras', 'width="18" height="18"')} Volver</button><div class="login-marca"><img src="./src/assets/seniat-sintesis-positivo.svg" alt="SENIAT" width="156" height="44"></div><h1 class="pag">${c.titulo}</h1>${f.fase === 'datos' ? `<p class="sub" style="margin:-10px 0 22px">${c.sub}</p>` : '<div style="height:14px"></div>'}${cuerpo}</section>`;
+};
 
 const estado = app => (app.s.login ??= { paso: 'bienvenida', usuario: '', clave: '', error: '', destino: '' });
 const entrar = (app, usuario) => { const d = estado(app).destino; if (d) location.hash = d; app.iniciarSesion(usuario); };
@@ -82,7 +107,7 @@ export default {
   titulo: () => 'Ingresar',
   html(app) {
     const s = estado(app);
-    return s.paso === 'ingreso' ? ingreso() : s.paso === 'preparando' ? preparando(app) : s.paso === 'clave' ? clave(s) : bienvenida(s, !introHecha);
+    return s.paso === 'ingreso' ? ingreso() : s.paso === 'preparando' ? preparando(app) : s.paso === 'clave' ? clave(s) : s.paso === 'flujo' ? flujo(s) : bienvenida(s, !introHecha);
   },
   montar(app) {
     const s = estado(app), raiz = document.querySelector('#vista .ent-bienvenida');
@@ -90,7 +115,11 @@ export default {
     clearTimeout(app.s.timerIntro);
     app.s.timerIntro = setTimeout(() => { introHecha = true; raiz.classList.add('lista'); }, reducido() ? 300 : 2600);
   },
-  entrada: { usuario: (app, el) => { estado(app).usuario = el.value; }, clave: (app, el) => { estado(app).clave = el.value; } },
+  entrada: {
+    usuario: (app, el) => { estado(app).usuario = el.value; }, clave: (app, el) => { estado(app).clave = el.value; }, captcha: (app, el) => { estado(app).captcha = el.value; },
+    fid: (app, el) => { estado(app).flujo.id = el.value; }, fcorreo: (app, el) => { estado(app).flujo.correo = el.value; }, fcodigo: (app, el) => { estado(app).flujo.codigo = el.value; },
+    fusuario: (app, el) => { estado(app).flujo.usuario = el.value; }, fclave: (app, el) => { estado(app).flujo.clave = el.value; }, fclave2: (app, el) => { estado(app).flujo.clave2 = el.value; },
+  },
   act: {
     ingreso: app => { estado(app).paso = 'ingreso'; introHecha = true; app.render(); },
     acceso: (app, el) => { const s = estado(app); s.destino = el.dataset.d; s.paso = 'ingreso'; introHecha = true; app.render(); },
@@ -104,10 +133,38 @@ export default {
     clave: app => { estado(app).paso = 'clave'; app.render(); },
     volver: app => { estado(app).paso = 'ingreso'; app.render(); },
     desvincular: app => { estado(app).paso = 'clave'; app.render(); app.toast('Simulación: el teléfono quedó desvinculado'); },
+    'cap-nuevo': app => { const s = estado(app); s.cap = crearCaptcha(); s.captcha = ''; app.render(); },
     ingresar: app => {
       const s = estado(app);
       if (!s.usuario.trim() || !s.clave) { s.error = 'Escribe tu usuario y tu clave.'; return app.render(); }
-      entrar(app, s.usuario.trim());
+      if (!captchaOk(s.cap, s.captcha)) { s.error = 'Los caracteres no coinciden con la imagen. Inténtalo de nuevo.'; s.cap = crearCaptcha(); s.captcha = ''; return app.render(); }
+      s.error = ''; s.cap = null; s.captcha = ''; entrar(app, s.usuario.trim());
+    },
+    flujo: (app, el) => { const s = estado(app); s.flujo = nuevoFlujo(el.dataset.t); s.paso = 'flujo'; app.render(); },
+    'f-volver': app => { const s = estado(app); s.paso = 'clave'; s.flujo = null; app.render(); },
+    'f-fin': app => { const s = estado(app); if (s.flujo.tipo === 'activar') { try { localStorage.setItem(USUARIO, s.flujo.usuario.trim()); } catch { /* sin almacenamiento */ } s.usuario = s.flujo.usuario.trim(); } s.paso = 'clave'; s.flujo = null; s.error = ''; app.render(); app.toast('Ya puedes ingresar'); },
+    'f-enviar': app => {
+      const f = estado(app).flujo;
+      if (!identificacionValida(f.id)) { f.error = 'Escribe tu cédula (V-12345678) o tu RIF (J-40123456-7).'; return app.render(); }
+      if (!correoValido(f.correo)) { f.error = 'Escribe un correo válido.'; return app.render(); }
+      f.error = '';
+      if (f.tipo === 'usuario') f.fase = 'listo'; else { f.fase = 'codigo'; f.esperado = codigoPorCorreo(); f.intentos = 0; f.codigo = ''; }
+      app.render();
+    },
+    'f-reenviar': app => { const f = estado(app).flujo; f.esperado = codigoPorCorreo(); f.codigo = ''; f.intentos = 0; f.error = ''; app.render(); app.toast('Te enviamos un código nuevo'); },
+    'f-verificar': app => {
+      const f = estado(app).flujo;
+      if (f.codigo.trim() === f.esperado) { f.fase = 'nueva'; f.error = ''; return app.render(); }
+      f.intentos += 1;
+      if (f.intentos >= 5) { f.fase = 'datos'; f.error = 'Demasiados intentos. Vuelve a pedir el código.'; return app.render(); }
+      f.error = `El código no es correcto. Te quedan ${5 - f.intentos} intentos.`; app.render();
+    },
+    'f-guardar': app => {
+      const f = estado(app).flujo, faltan = faltasClaveCuenta(f.clave);
+      if (f.tipo === 'activar' && !/^[\w.@-]{4,40}$/.test(f.usuario.trim())) { f.error = 'El usuario lleva de 4 a 40 caracteres: letras, números, punto, guion o arroba.'; return app.render(); }
+      if (faltan.length) { f.error = `Tu clave necesita: ${faltan.join(', ')}.`; return app.render(); }
+      if (f.clave !== f.clave2) { f.error = 'Las dos claves no son iguales.'; return app.render(); }
+      f.error = ''; f.fase = 'listo'; app.render();
     },
   },
 };

@@ -108,24 +108,28 @@ export function ligarBarra(app) {
   const segs = p => Math.max(0, Math.ceil((p.fin - Date.now()) / 1000));
   const parar = () => { clearInterval(iv); iv = null; el.hidden = true; el.innerHTML = ''; };
   const arrancar = () => {
-    const p = api.anulacionPendiente(), d = p && api.obtener(p.id);
+    const pa = api.anulacionPendiente(), pe = api.entregaPendiente?.(), p = pa ?? pe, d = p && api.obtener(p.id), entrega = !pa && !!pe;
     if (!p || !d) return parar();
-    el.hidden = false;
-    el.innerHTML = `<div class="dp-barra-c"><span class="dp-barra-t">Anulando ${esc(TIPOS[d.tipo].label.toLowerCase())} Nº <b class="nro">${esc(d.numero)}</b>. Queda firme en <b class="num" data-seg>${segs(p)} s</b></span>
+    el.hidden = false; el.dataset.modo = entrega ? 'entrega' : 'anulacion';
+    el.innerHTML = `<div class="dp-barra-c"><span class="dp-barra-t">${entrega ? 'Marcando como entregada' : 'Anulando'} ${esc(TIPOS[d.tipo].label.toLowerCase())} Nº <b class="nro">${esc(d.numero)}</b>. Queda firme en <b class="num" data-seg>${segs(p)} s</b></span>
       <button type="button" class="dp-deshacer" data-dp="deshacer">Deshacer</button></div><i class="dp-barra-p" style="animation-duration:${p.ms}ms"></i>`;
     clearInterval(iv);
-    iv = setInterval(() => { const q = api.anulacionPendiente(); const n = el.querySelector('[data-seg]'); if (q && n) n.textContent = `${segs(q)} s`; else if (!q) parar(); }, 250);
+    iv = setInterval(() => { const q = api.anulacionPendiente() ?? api.entregaPendiente?.(); const n = el.querySelector('[data-seg]'); if (q && n) n.textContent = `${segs(q)} s`; else if (!q) parar(); }, 250);
   };
-  el.addEventListener('click', ev => { if (ev.target.closest('[data-dp="deshacer"]')) api.deshacerAnulacion(); });
+  el.addEventListener('click', ev => { if (ev.target.closest('[data-dp="deshacer"]')) { if (api.entregaPendiente?.() && !api.anulacionPendiente()) api.deshacerEntrega(); else api.deshacerAnulacion(); } });
   api.suscribir(ev => {
     if (ev.tipo === 'programada') arrancar();
     else if (ev.tipo === 'deshecha') { parar(); app.toast('Anulación deshecha: el documento sigue vigente'); }
     else if (ev.tipo === 'confirmada') { parar(); app.toast('Documento anulado'); }
     else if (ev.tipo === 'error') { parar(); app.toast(ev.error?.message ?? 'No se pudo anular', true); }
+    else if (ev.tipo === 'entrega-programada') arrancar();
+    else if (ev.tipo === 'entrega-deshecha') { parar(); app.toast('Entrega deshecha: el documento sigue sin entregar'); }
+    else if (ev.tipo === 'entrega-confirmada') { parar(); app.toast('Documento marcado como entregado'); }
+    else if (ev.tipo === 'entrega-error') { parar(); app.toast(ev.error?.message ?? 'No se pudo marcar como entregado', true); }
     else return;
     if (enRutaDespacho()) app.render();
   });
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => api.confirmarAnulacion());
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { api.confirmarAnulacion(); api.confirmarEntrega?.(); });
   arrancar();
 }
 

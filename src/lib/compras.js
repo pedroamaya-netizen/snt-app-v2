@@ -122,7 +122,7 @@ export function crearCompras(app, storage = globalThis.localStorage) {
     delPeriodo: periodo => docs.map((d, i) => ({ d, i })).filter(x => String(x.d.fecha).startsWith(periodo)).sort((p, q) => -porFecha(p.d, q.d) || p.i - q.i).map(x => ver(x.d)),
     libro: periodo => construirLibro(docs, periodo),
     resumen: () => ({ total: docs.length, sinRetencion: docs.filter(d => ver(d).calc.estadoRet === 'PENDIENTE').length }),
-    agregar(d) { const n = { exentas: 0, sinDerecho: 0, lineas: [], retencion: null, tt: '01', afecta: '', ...d, id: d.id ?? `rc-${Date.now().toString(36)}-${docs.length}` }; docs = [...docs, n]; persistir(); return ver(n); },
+    agregar(d) { const n = { exentas: 0, sinDerecho: 0, lineas: [], retencion: null, tt: '01', afecta: '', registradoEl: new Date().toISOString(), ...d, id: d.id ?? `rc-${Date.now().toString(36)}-${docs.length}` }; docs = [...docs, n]; persistir(); return ver(n); },
     /** La llama el módulo de retenciones: porDoc = { [idDocumento]: montoRetenido } */
     marcarRetencion(porDoc, comp) {
       docs = docs.map(d => (porDoc[d.id] != null ? { ...d, retencion: { id: comp.id, numero: comp.numero, fecha: comp.fecha, monto: porDoc[d.id] } } : d));

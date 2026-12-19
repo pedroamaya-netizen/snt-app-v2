@@ -6,4 +6,4 @@ export const MONEDAS_CAT = [
   { code: 'EUR', simbolo: '€', nombre: 'Euros' },
 ];
 export const monedaDe = x => MONEDAS_CAT.find(m => m.code === x?.moneda) ?? MONEDAS_CAT[0];
-export const precioEtq = x => `${monedaDe(x).simbolo} ${x.precio}`;
+export const precioEtq = x => (x.precio ? `${monedaDe(x).simbolo} ${x.precio}` : 'Sin precio');

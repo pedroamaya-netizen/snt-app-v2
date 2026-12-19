@@ -6,9 +6,11 @@ import * as F from '../lib/fiscal.js';
 import { CURRENCY_OPTIONS, rateBadge, priceFromForeign, repriceItems, isForeign, rateOf, toForeign } from '../lib/bcv.js';
 import { TIPOS_RIF, rifPartes, consultarRif, partirRif } from '../lib/directorio.js';
 import { firma, PIN_DEMO } from '../lib/firma.js';
+import { bloqueoCertificado } from './certificado.js';
 import { confirmarConRostro } from './rostro.js';
 import { escanearCampo } from './escaner.js';
 import { precioEtq } from '../lib/catalogo-moneda.js';
+import { expandir } from '../lib/combos.js';
 import { DPC_ETQ } from '../lib/despacho-core.js';
 const etiquetaDp = d => d.tipoEtiqueta ?? DPC_ETQ[d.tipo] ?? 'Despacho';
 
@@ -111,6 +113,21 @@ const FORMAS = [['BOLIVARES', 'Bolívares'], ['DIVISAS', 'Divisas'], ['MIXTO', '
 const segmento = (act, opciones, valor, aria) => `<div class="segmento" role="group" aria-label="${aria}">${opciones.map(([v, t]) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${valor === v}">${t}</button>`).join('')}</div>`;
 const selectorDivisa = (l, i) => `<div class="campo"><span>Divisa</span><button type="button" class="selector" data-act="elegir-pdivisa" data-i="${i}" aria-haspopup="dialog" aria-label="Divisa ${i + 1}: ${esc(nombreMoneda(l.divisa))}. Cambiar">${esc(l.divisa)}${ico('abajo', 'width="16" height="16"')}</button></div>`;
 
+/* Medio de pago (chips) y banco (selector), como en la web: el banco aplica a transferencia, pago móvil y punto de venta. */
+const medioHtml = c => `<div class="sub pago-et">Medio de pago</div>
+  <div class="chips" role="group" aria-label="Medio de pago">${F.mediosDe(c.forma).map(m => `<button type="button" class="chip" data-act="medio" data-v="${esc(m)}" aria-pressed="${c.medio === m}">${esc(m)}</button>`).join('')}</div>
+  ${F.medioLlevaBanco(c.medio) ? `<div class="campo" style="margin-top:12px"><span>Banco <small>(opcional)</small></span><button type="button" class="selector" data-act="elegir-banco" aria-haspopup="dialog" aria-label="Banco: ${esc(c.banco || 'sin elegir')}. Cambiar"><span class="${c.banco ? '' : 'ph'}">${esc(c.banco || 'Elegir banco')}</span>${ico('abajo', 'width="16" height="16"')}</button></div>` : ''}`;
+
+/** Hoja para elegir el banco (lista de demostración). */
+function hojaBanco(app, actual, alElegir) {
+  app.hoja({
+    titulo: 'Banco',
+    html: () => `<div class="grupo">${F.BANCOS.map(b => `<button type="button" class="menu-fila" data-act="banco-ok" data-b="${esc(b)}" ${b === actual ? 'aria-current="true"' : ''}><span><b>${esc(b)}</b></span></button>`).join('')}</div>
+      ${actual ? '<button type="button" class="btn sec2" data-act="banco-ok" data-b="" style="margin-top:12px">Quitar banco</button>' : ''}`,
+    act: { 'banco-ok': (a, el) => { a.cerrarHoja(); alElegir(el.dataset.b); } },
+  });
+}
+
 /* Pago, igual que «Cobrar y firmar» de la web: forma de pago (Bolívares · Divisas · Mixto) y condición (Contado · Crédito con días). */
 function pagoHtml(st, c, tipo) {
   const p = st.draft.pago, ls = p.lineas, usadas = new Set(ls.map(l => l.divisa)), forma = c.forma;
@@ -132,7 +149,7 @@ function pagoHtml(st, c, tipo) {
     : forma !== 'BOLIVARES' ? ' No se suma IGTF: solo lo perciben los contribuyentes especiales. Lo pagado en divisas queda registrado en la factura.' : '';
   return `<div class="card"><h2>Pago</h2>
     <div class="sub pago-et" id="pf-et">Forma de pago</div>${segmento('forma', FORMAS, forma, 'Forma de pago')}
-    ${forma === 'BOLIVARES' ? '<p class="sub" style="margin:10px 0 0">Pagan todo en bolívares: no hay nada más que indicar.</p>' : ''}
+    ${medioHtml(c)}
     ${mixto}${soloDivisas}
     <div class="sub pago-et">Condición de pago</div>${segmento('condicion', CONDICIONES, c.condicion, 'Condición de pago')}
     ${credito}
@@ -148,7 +165,7 @@ function revisionHtml(st, c) {
     : f('En bolívares', money(c.bsPagar)) + (c.pagos.length ? c.pagos.map(p => f(`En ${esc(p.divisa)}`, `${F.fmtC(p.montoC)} ${esc(p.divisa)} (≈ ${money(p.bs)})`)).join('') : f('En divisas', '—'));
   return `<div class="card revision"><h2>${st.tipoDoc === 'PROFORMA' ? 'Revisa antes de guardar' : 'Revisa antes de firmar'}</h2>
     ${f('Cliente', `${esc(r.nombre || '—')}<br><small>${esc(r.rif || '')}</small>`)}
-    ${f('Forma de pago', esc(FORMAS.find(x => x[0] === c.forma)[1]))}${detalle}
+    ${f('Forma de pago', esc(FORMAS.find(x => x[0] === c.forma)[1]))}${f('Medio de pago', esc(c.medio))}${c.banco ? f('Banco', esc(c.banco)) : ''}${detalle}
     ${f('Condición', c.condicion === 'CREDITO' ? `Crédito · ${c.dias || '—'} días` : 'Contado')}
     <div class="fila total"><span class="k">${c.igtf > 0n ? 'Total con IGTF' : 'Total a pagar'}</span><span class="v num">${money(c.totalPagar)}</span></div>
   </div>
@@ -247,6 +264,7 @@ const periodoCerrado = (app, dp) => String(dp.fechaEmision).slice(0, 7) < new Da
 
 /* ---------- firma (simulada) ---------- */
 function hojaFirma(app, alFirmar) {
+  if (bloqueoCertificado(app)) return;
   const f = { pin: '', error: '', cerrada: false, ocupada: false };
   const etiqueta = estado(app).tipoDoc === 'PROFORMA' ? 'Proforma guardada' : 'Factura emitida';
   const terminar = (a, r) => { if (f.ocupada) return; f.ocupada = true; confirmarConRostro(document.getElementById('telefono'), { final: etiqueta }, () => { a.cerrarHoja(); alFirmar(r); }); };
@@ -294,6 +312,37 @@ export function facturarConRif(app, rif) {
   st.tipoRif = tipo; st.numRif = num; st.paso = 1;
   app.ir('#/factura/nueva');
   setTimeout(() => consultar(app), 0);
+}
+
+/** «Cobrar»: una sola hoja con lo mínimo (cliente, concepto, monto y alícuota). Prepara la factura y te deja en «Pago y firma» (paso 3). */
+export function cobrarRapido(app) {
+  const f = { rif: '', concepto: 'Venta de mercancía', monto: '', alicuota: 'G', error: '' };
+  app.hoja({
+    titulo: 'Cobrar',
+    html: () => `<p class="sub" style="margin:0 0 12px">Cobro rápido de un solo concepto. Después eliges la forma de pago y firmas.</p>
+      <label class="campo"><span>RIF o cédula del cliente</span><input type="text" data-f="cr" data-in="crif" value="${esc(f.rif)}" placeholder="J-40123456-7 o V-12345678" autocomplete="off" autocapitalize="characters"></label>
+      <label class="campo"><span>Concepto</span><input type="text" data-f="cc" data-in="cconcepto" maxlength="120" value="${esc(f.concepto)}" autocomplete="off"></label>
+      <label class="campo"><span>Monto sin IVA (Bs.)</span><input type="text" inputmode="decimal" data-f="cm" data-in="cmonto" value="${esc(f.monto)}" placeholder="0,00"></label>
+      <div class="sub">Alícuota</div>
+      <div class="alic" role="group" aria-label="Alícuota">${F.ALICUOTAS.map(a => `<button type="button" data-act="calic" data-a="${a}" aria-pressed="${f.alicuota === a}">${esc(F.ETIQUETA_CORTA[a])}</button>`).join('')}</div>
+      ${f.error ? `<div class="err" role="alert">${esc(f.error)}</div>` : ''}
+      <div class="acciones" style="margin-top:14px"><button type="button" class="btn" data-act="cseguir">Cobrar</button></div>`,
+    entrada: { crif: (a, el) => { f.rif = el.value; }, cconcepto: (a, el) => { f.concepto = el.value; }, cmonto: (a, el) => { f.monto = el.value; } },
+    act: {
+      calic: (a, el) => { f.alicuota = el.dataset.a; a.refrescarHoja(); },
+      cseguir: a => {
+        const rif = f.rif.trim().toUpperCase().replace(/\s/g, ''), [tipo, num] = partirRif(rif.includes('-') ? rif : rif.replace(/^([VEJGP])(\d+)$/, '$1-$2'));
+        if (!rifPartes(tipo, num).ok) { f.error = 'Escribe el RIF con su dígito final (J-40123456-7) o la cédula (V-12345678).'; return a.refrescarHoja(); }
+        if (!f.concepto.trim()) { f.error = 'Escribe el concepto.'; return a.refrescarHoja(); }
+        if (!(F.parseAmount(f.monto) > 0n)) { f.error = 'El monto debe ser mayor que 0.'; return a.refrescarHoja(); }
+        a.cerrarHoja(); a.s.fact = null; const st = estado(a);
+        st.tipoDoc = 'FACTURA'; st.tipoRif = tipo; st.numRif = num; st.paso = 1;
+        st.draft.items = [{ ...nuevoItem(st), descripcion: f.concepto.trim(), precio: f.monto.trim(), alicuota: f.alicuota }];
+        a.ir('#/factura/nueva');
+        setTimeout(() => consultar(a, () => { sigue(a, st); if (st.paso === 2) sigue(a, st); }), 0);
+      },
+    },
+  });
 }
 
 /** Entrada desde Despachos: «Generar factura» lleva cliente e ítems del documento al paso 2. */
@@ -388,7 +437,9 @@ export default {
       const st = estado(app);
       hojaMoneda(app, { titulo: 'Moneda de la factura', actual: st.draft.moneda, opciones: CURRENCY_OPTIONS, alElegir: c => { st.draft.moneda = c; st.draft.items = repriceItems(st.draft.items, c); if (isForeign(c)) st.draft.referencia = c; app.render(); } });
     },
-    forma: (app, el) => { const st = estado(app), p = st.draft.pago, v = el.dataset.v; if (p.formaPago === v) return; p.formaPago = v; p.lineas = [{ divisa: p.lineas[0]?.divisa ?? 'USD', monto: '' }]; st.draft.referencia = p.lineas[0].divisa; app.render(); },
+    forma: (app, el) => { const st = estado(app), p = st.draft.pago, v = el.dataset.v; if (p.formaPago === v) return; p.formaPago = v; if (!F.mediosDe(v).includes(p.medioPago)) { p.medioPago = F.medioPorDefecto(v); p.banco = ''; } p.lineas = [{ divisa: p.lineas[0]?.divisa ?? 'USD', monto: '' }]; st.draft.referencia = p.lineas[0].divisa; app.render(); },
+    medio: (app, el) => { const p = estado(app).draft.pago; p.medioPago = el.dataset.v; if (!F.medioLlevaBanco(p.medioPago)) p.banco = ''; app.render(); },
+    'elegir-banco': app => { const p = estado(app).draft.pago; hojaBanco(app, p.banco, b => { p.banco = b; app.render(); }); },
     condicion: (app, el) => { estado(app).draft.pago.condicionPago = el.dataset.v; app.render(); },
     'dias-q': (app, el) => { estado(app).draft.pago.diasCredito = el.dataset.v; app.render(); },
     'elegir-pdivisa': (app, el) => {
@@ -429,13 +480,20 @@ export default {
     catalogo: app => {
       app.hoja({
         titulo: 'Elegir del catálogo',
-        html: () => app.store.catalogo.length
+        html: () => (app.store.combos.length ? `<div class="sec" style="margin-top:0">Combos</div>${app.store.combos.map(k => `<button type="button" class="menu-fila" data-act="combo-add" data-id="${k.id}"><span class="ic">${ico('catalogo')}</span><span><b>${esc(k.nombre)}</b><span class="sub">${k.componentes.length} productos · se agregan como líneas</span></span>${ico('plus', 'class="chev" width="18" height="18"')}</button>`).join('')}<div class="sec">Productos</div>` : '') + (app.store.catalogo.length
           ? app.store.catalogo.map(x => `<button type="button" class="menu-fila" data-act="cat-add" data-id="${x.id}"><span class="ic">${ico('catalogo')}</span><span><b>${esc(x.nombre)}</b><span class="sub">${esc(precioEtq(x))} · ${esc(alic(x.alicuota))}</span></span>${ico('plus', 'class="chev" width="18" height="18"')}</button>`).join('')
-          : '<div class="vacio">Tu catálogo está vacío. Agrégalo desde Más → Catálogo.</div>',
+          : '<div class="vacio">Tu catálogo está vacío. Agrégalo desde Más → Catálogo.</div>'),
         act: {
+          'combo-add': (a, el) => {
+            const k = a.store.combos.find(c => c.id === el.dataset.id), st = estado(a), m = st.draft.moneda;
+            const aBs = x => (!x.precio ? '' : x.moneda === 'USD' || x.moneda === 'EUR' ? priceFromForeign(x.precio, x.moneda, rateOf(x.moneda)).precio : x.precio);
+            const lineas = expandir(k, a.store.catalogo, '1', aBs).map(l => { const it = { ...nuevoItem(st), ...l }; return isForeign(m) ? repriceItems([it], m)[0] : it; });
+            if (st.draft.items.length === 1 && !st.draft.items[0].descripcion && !st.draft.items[0].precio) st.draft.items.length = 0;
+            st.draft.items.push(...lineas); a.cerrarHoja(); a.render(); a.toast(`Combo agregado: ${lineas.length} líneas`);
+          },
           'cat-add': (a, el) => {
             const x = a.store.catalogo.find(c => c.id === el.dataset.id), st = estado(a), m = st.draft.moneda;
-            const enBs = x.moneda === 'USD' || x.moneda === 'EUR' ? priceFromForeign(x.precio, x.moneda, rateOf(x.moneda)).precio : x.precio;   // dólares/euros → Bs. a la tasa BCV
+            const enBs = !x.precio ? '' : x.moneda === 'USD' || x.moneda === 'EUR' ? priceFromForeign(x.precio, x.moneda, rateOf(x.moneda)).precio : x.precio;   // dólares/euros → Bs. a la tasa BCV
             const it = { ...nuevoItem(st), descripcion: x.nombre, precio: enBs, alicuota: x.alicuota };
             st.draft.items.push(isForeign(m) ? repriceItems([it], m)[0] : it);
             a.cerrarHoja(); a.render(); a.toast('Ítem agregado');

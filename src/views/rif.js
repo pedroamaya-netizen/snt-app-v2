@@ -2,6 +2,7 @@
 import { esc, ico, fechaCorta } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 import { marcasS } from '../marca.js';
+import { bajarPdf } from './descargas.js';
 
 const hoyIso = app => new Date(app.hoy().getTime() - 4 * 3600e3).toISOString().slice(0, 10);
 
@@ -16,7 +17,7 @@ export default {
     const impreso = String(p.rif ?? '').replace(/-/g, ''), juridica = /^[JG]/i.test(p.rif ?? '');
     return `<div class="acciones dos no-imprimir">
         <button type="button" class="btn" data-act="actualizar">${ico('lapiz')} Actualizar RIF</button>
-        <button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button></div>
+        <button type="button" class="btn linea" data-act="pdf">${ico('bajar')} PDF</button></div>
       <div class="rif-card" id="papel">
         ${marcasS('rif-card__marks')}
         <div class="rif-card__body">
@@ -48,6 +49,7 @@ export default {
       try { if (navigator.share) await navigator.share({ title: 'Comprobante Digital de RIF', text: texto }); else { await navigator.clipboard.writeText(texto); app.toast('Datos copiados'); } } catch { /* cancelado */ }
     },
     imprimir: () => window.print(),
+    pdf: app => bajarPdf(app, 'rif', app.store.perfil),
     actualizar: app => { app.s.rifAct = null; app.ir('#/rif/actualizar'); },
   },
 };

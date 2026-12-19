@@ -1,6 +1,10 @@
 /* Facturas emitidas (lista con filtros) y detalle imprimible con acceso a notas de crédito/débito. */
 import { esc, ico, bs, bsNeg, alic, fechaCorta, hora, BADGES, estadoBadge, TITULO_DOC, segmentoDocs } from '../ui.js';
 import * as F from '../lib/fiscal.js';
+import { mensajeSin } from '../lib/permisos.js';
+import { bajarPdf, bajarXml } from './descargas.js';
+import { abrirEscaner } from './escaner.js';
+import { cobrarRapido } from './facturar.js';
 
 const FILTROS = [['TODOS', 'Todos'], ['FACTURA', 'Facturas'], ['NOTAS', 'Notas'], ['PROFORMA', 'Proformas']];
 const est = app => (app.s.emit ??= { filtro: 'TODOS', q: '' });
@@ -14,7 +18,8 @@ export const emitidas = {
     const s = est(app), q = s.q.trim().toLowerCase();
     const docs = [...app.store.docs].reverse().filter(d => coincide(d, s.filtro)
       && (!q || [d.numero, d.numeroControl, d.receptor.nombre, d.receptor.rif].some(x => String(x ?? '').toLowerCase().includes(q))));
-    return `<div class="cta-hub"><button type="button" class="btn" data-act="nueva" data-tipo="FACTURA">Nueva factura</button><button type="button" class="btn sec2" data-act="nueva" data-tipo="PROFORMA">Proforma</button></div>${segmentoDocs('emitidos')}<label class="campo" style="margin-top:14px"><input type="search" data-f="q" data-in="q" value="${esc(s.q)}" placeholder="Buscar por número, cliente o RIF" aria-label="Buscar documentos"></label>
+    const crea = app.acceso.tiene('CREAR_FACTURAS'), pn = crea ? '' : ' disabled aria-describedby="sin-crear"';
+    return `<div class="cta-hub"><button type="button" class="btn" data-act="nueva" data-tipo="FACTURA"${pn}>Nueva factura</button><button type="button" class="btn sec2" data-act="nueva" data-tipo="PROFORMA"${pn}>Proforma</button></div><div class="rapidas" role="group" aria-label="Emisión rápida"><button type="button" class="btn linea chico" data-act="cobrar"${pn}>${ico('billetera')} Cobrar</button><button type="button" class="btn linea chico" data-act="con-qr"${pn}>${ico('escanear')} Con QR</button><button type="button" class="btn linea chico" data-ir="#/mi-codigo">${ico('rif')} Mi código</button></div>${crea ? '' : `<div class="aviso" id="sin-crear" style="margin-top:10px">${esc(mensajeSin('CREAR_FACTURAS'))}</div>`}${segmentoDocs('emitidos')}<label class="campo" style="margin-top:14px"><input type="search" data-f="q" data-in="q" value="${esc(s.q)}" placeholder="Buscar por número, cliente o RIF" aria-label="Buscar documentos"></label>
       <div class="chips" style="margin-bottom:12px">${FILTROS.map(([k, t]) => `<button type="button" class="chip" data-act="filtro" data-v="${k}" aria-pressed="${s.filtro === k}">${t}</button>`).join('')}</div>
       ${docs.length ? docs.map(d => `<button type="button" class="item-doc" data-ir="#/doc/${d.id}">
         <span class="t">${esc(d.receptor.nombre)}</span><span class="m num">${bsNeg(signo(d) * d.totales.totalPagar)}</span>
@@ -23,6 +28,8 @@ export const emitidas = {
   },
   entrada: { q: (app, el) => { est(app).q = el.value; app.render(); } },
   act: {
+    cobrar: app => cobrarRapido(app),
+    'con-qr': app => abrirEscaner(app),
     filtro: (app, el) => { est(app).filtro = el.dataset.v; app.render(); },
     nueva: (app, el) => { app.s.fact = null; app.s.tipoInicial = el.dataset.tipo; app.ir('#/factura/nueva'); },
   },
@@ -93,7 +100,7 @@ export const detalle = {
         ${d.refDespacho ? `<div class="aviso"><b>Ref. ${esc(d.refDespacho.etiqueta)} Nº ${esc(d.refDespacho.numero)}</b> de fecha ${fechaCorta(String(d.refDespacho.fecha).slice(0, 10))}. Esta factura ampara ese traslado.</div>` : ''}
         ${d.referencia ? `<div class="aviso">Afecta la factura N.º <b class="nro">${esc(d.referencia.numero)}</b> del ${fechaCorta(d.referencia.fecha)} (control ${esc(d.referencia.numeroControl)}).${d.motivo ? `<br>Motivo: ${esc(d.motivo)}` : ''}</div>` : ''}
         <hr class="sep">${tablaItems(d)}<hr class="sep">${totalesHtml(d)}
-        ${d.pago?.formaPago ? `<div class="sub" style="margin-top:6px">Forma de pago: <b>${{ BOLIVARES: 'Bolívares', DIVISAS: 'Divisas', MIXTO: 'Mixto' }[d.pago.formaPago]}</b> · Condición: <b>${d.pago.condicionPago === 'CREDITO' ? `Crédito a ${d.pago.diasCredito} días` : 'Contado'}</b></div>` : ''}
+        ${d.pago?.formaPago ? `<div class="sub" style="margin-top:6px">Forma de pago: <b>${{ BOLIVARES: 'Bolívares', DIVISAS: 'Divisas', MIXTO: 'Mixto' }[d.pago.formaPago]}</b> · Condición: <b>${d.pago.condicionPago === 'CREDITO' ? `Crédito a ${d.pago.diasCredito} días` : 'Contado'}</b>${d.pago.medioPago ? ` · Medio de pago: <b>${esc(d.pago.medioPago)}</b>` : ''}${d.pago.banco ? ` · Banco: <b>${esc(d.pago.banco)}</b>` : ''}</div>` : ''}
         ${d.pago && d.pago.divisaMonto > 0 ? `<div class="sub" style="margin-top:6px">Pagado: Bs. ${F.fmt(d.pago.bs)} en bolívares + ${d.pago.lineas && d.pago.lineas.length > 1 ? d.pago.lineas.map(l => `${F.fmt(l.monto)} ${esc(l.divisa)}`).join(' + ') + ` (Bs. ${F.fmt(d.pago.divisaBs)})` : `${F.fmt(d.pago.divisaMonto)} ${esc(d.pago.divisa)} (Bs. ${F.fmt(d.pago.divisaBs)})`}.</div>` : ''}
         ${d.leyendas.filter(l => l.startsWith('CONTRIBUYENTE FORMAL')).map(l => `<div class="leyenda formal">${esc(l)}</div>`).join('')}
         ${d.tipo !== 'PROFORMA' ? `<div class="leyenda">${esc(F.leyendaDivisasDoc(d))}</div>` : '<div class="leyenda">Proforma: documento sin valor fiscal.</div>'}
@@ -105,16 +112,19 @@ export const detalle = {
       ${esFact ? saldoNC(app, d) : ''}
       ${notas.length ? `<div class="card"><h2>Notas de débito</h2>${notas.map(n => `<button type="button" class="item-doc" style="box-shadow:none;background:var(--gris-50)" data-ir="#/doc/${n.id}"><span class="t">${esc(n.numero)} · ${esc(n.motivo)}</span><span class="m num">Bs. ${F.fmt(n.totales.totalPagar)}</span><span class="s">${fechaCorta(n.fechaEmision)}</span></button>`).join('')}</div>` : ''}
       <div class="acciones no-imprimir">
-        <div class="acciones dos"><button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button><button type="button" class="btn linea" data-act="compartir">${ico('compartir')} Compartir</button></div>
+        <div class="acciones dos"><button type="button" class="btn linea" data-act="pdf">${ico('bajar')} PDF</button><button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button></div>
+        <div class="acciones dos"><button type="button" class="btn linea" data-act="compartir">${ico('compartir')} Compartir</button>${d.tipo !== 'PROFORMA' ? `<button type="button" class="btn linea" data-act="xml">${ico('bajar')} XML (demostración)</button>` : ''}</div>
         ${esFact && d.estado !== 'ANULADO' ? `<div class="acciones dos">
-          <button type="button" class="btn sec2 ${cons.saldo <= 0 ? 'off' : ''}" ${cons.saldo <= 0 ? 'disabled' : ''} data-ir="#/nc/${d.id}">${ico('nota')} Nota de crédito</button>
-          <button type="button" class="btn sec2" data-ir="#/nd/${d.id}">${ico('nota')} Nota de débito</button></div>` : ''}
-        ${d.tipo === 'PROFORMA' && d.estado !== 'CONVERTIDA' ? '<button type="button" class="btn" data-act="convertir">Convertir en factura</button>' : ''}
+          <button type="button" class="btn sec2 ${cons.saldo <= 0 || !app.acceso.tiene('EMITIR_NOTAS') ? 'off' : ''}" ${cons.saldo <= 0 || !app.acceso.tiene('EMITIR_NOTAS') ? 'disabled' : ''} data-ir="#/nc/${d.id}">${ico('nota')} Nota de crédito</button>
+          <button type="button" class="btn sec2 ${app.acceso.tiene('EMITIR_NOTAS') ? '' : 'off'}" ${app.acceso.tiene('EMITIR_NOTAS') ? '' : 'disabled'} data-ir="#/nd/${d.id}">${ico('nota')} Nota de débito</button></div>${app.acceso.tiene('EMITIR_NOTAS') ? '' : `<div class="aviso">${esc(mensajeSin('EMITIR_NOTAS'))}</div>`}` : ''}
+        ${d.tipo === 'PROFORMA' && d.estado !== 'CONVERTIDA' ? `<button type="button" class="btn" data-act="convertir" ${app.acceso.tiene('CREAR_FACTURAS') ? '' : 'disabled'}>Convertir en factura</button>` : ''}
         ${d.tipo === 'PROFORMA' && d.estado === 'CONVERTIDA' ? `<button type="button" class="btn sec2" data-ir="#/doc/${d.facturaId}">Ver la factura</button>` : ''}
       </div>`;
   },
   act: {
     imprimir: () => window.print(),
+    pdf: (app, el, ev, [id]) => bajarPdf(app, 'documento', app.store.doc(id)),
+    xml: (app, el, ev, [id]) => bajarXml(app, app.store.doc(id)),
     compartir: async (app, el, ev, [id]) => {
       const d = app.store.doc(id), texto = `${TITULO_DOC[d.tipo]} ${d.numero} · ${d.receptor.nombre} · Total Bs. ${F.fmt(d.totales.totalPagar)}`;
       try { if (navigator.share) await navigator.share({ title: `${TITULO_DOC[d.tipo]} ${d.numero}`, text: texto }); else { await navigator.clipboard.writeText(texto); app.toast('Resumen copiado'); } } catch { /* cancelado */ }

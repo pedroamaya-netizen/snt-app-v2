@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/lib/fiscal.js';
 import * as R from '../src/lib/retenciones.js';
 import { crearRetenciones } from '../src/lib/retenciones.js';
+import { crearAcceso } from '../src/lib/permisos.js';
 import { crearCompras } from '../src/lib/compras.js';
 import { crearAlmacen } from '../src/lib/store.js';
 import { retenciones, retencionNueva, retencionDetalle, borradorDesdeDocumento } from '../src/views/retenciones.js';
@@ -12,6 +13,7 @@ const NOW = () => new Date('2026-12-17T15:00:00Z');
 function crearApp(tipo = 'ESPECIAL') {
   const store = crearAlmacen(memoria(), NOW); store.reiniciar({ conDatos: true }); store.setTipo(tipo);
   const app = { store, F, s: {}, hoy: NOW, toasts: [], toast(m, mal) { this.toasts.push([m, mal]); }, hoja(h) { this.hojaActual = h; }, refrescarHoja() {}, cerrarHoja() { this.hojaActual = null; }, ir(h) { this.destino = h; }, render() {} };
+  app.acceso = crearAcceso(app, memoria());
   app.retenciones = crearRetenciones(app, memoria()); app.compras = crearCompras(app, memoria());
   return app;
 }

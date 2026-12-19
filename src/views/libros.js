@@ -7,6 +7,8 @@ import { esc, ico, nombrePeriodo, periodoDe, sumaMes, bsNeg } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 import * as L from '../lib/libros.js';
 import { bloqueReporteX } from './inicio.js';
+import * as X from '../lib/libros-export.js';
+import { descargar } from '../lib/descarga.js';
 
 const POR_PAGINA = 40;
 const est = app => {
@@ -115,12 +117,6 @@ function detalleHtml(r, d) {
 }
 
 /* ---------- Exportación ---------- */
-function descargar(nombre, texto, mime) {
-  const url = URL.createObjectURL(new Blob([texto], { type: mime })), a = document.createElement('a');
-  a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
 export default {
   tab: 'servicios',
   titulo: app => (est(app).libro === 'compras' ? 'Libro de compras' : 'Libro de ventas'),
@@ -133,8 +129,10 @@ export default {
         <button type="button" data-act="libro" data-v="ventas" aria-pressed="${d.ventas}">Ventas</button><button type="button" data-act="libro" data-v="compras" aria-pressed="${!d.ventas}">Compras</button></div>
       <div class="lb-per"><button type="button" class="btn chico linea" data-act="mes" data-d="-1" aria-label="Mes anterior">‹</button><b>${esc(nombrePeriodo(s.periodo))}</b><button type="button" class="btn chico linea" data-act="mes" data-d="1" aria-label="Mes siguiente">›</button></div>
       <div class="segmento" role="group" aria-label="Vista del libro" style="margin:12px 0">${subtabs.map(([k, t]) => `<button type="button" data-act="tab" data-v="${k}" aria-pressed="${s.tab === k}">${t}</button>`).join('')}</div>
-      ${s.tab === 'X' ? vistaResumen(app, s, d) : vistaLista(app, s, d, lista)}
-      <div class="acciones dos no-imprimir" style="margin-top:18px"><button type="button" class="btn linea" data-act="csv" ${d.rs.length ? '' : 'disabled'}>${ico('compartir')} Exportar CSV</button><button type="button" class="btn linea" data-act="imprimir" ${d.rs.length ? '' : 'disabled'}>${ico('imprimir')} Imprimir</button></div>
+      ${s.tab === 'X' ? `${cierreHtml(app, s)}${vistaResumen(app, s, d)}${d.ventas ? '' : txt35Html(app, s)}` : vistaLista(app, s, d, lista)}
+      <div class="exportar no-imprimir"><div class="sub" style="margin:18px 0 8px">Exportar el libro</div><div class="acciones dos exp-grid">
+        <button type="button" class="btn linea" data-act="xlsx" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} Excel (.xlsx)</button><button type="button" class="btn linea" data-act="pdf" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} PDF</button>
+        <button type="button" class="btn linea" data-act="csv" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} CSV</button><button type="button" class="btn linea" data-act="imprimir" ${d.rs.length ? '' : 'disabled'}>${ico('imprimir')} Imprimir</button></div></div>
       <p class="sub" style="margin-top:12px">Libro llevado por medios electrónicos, en orden cronológico (arts. 71 al 75). Las notas de crédito restan (−) y las de débito suman (+). Las proformas no son documentos fiscales y no entran.</p></div>
       ${s.imprimiendo ? bloqueImpresion(app, s, d) : ''}`;
   },
@@ -148,6 +146,24 @@ export default {
       const s = est(app), d = datos(app, s), r = d.rs.find(x => x.id === el.dataset.id);
       if (r) app.hoja({ titulo: L.TIPO_NOMBRE[r.tipo] ?? 'Documento', html: () => detalleHtml(r, d) });
     },
+    xlsx: app => {
+      const s = est(app), d = datos(app, s), p = app.store.perfil;
+      descargar(L.nombreArchivo(d.libro, p.rif, s.periodo, 'xlsx'), X.xlsxLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      app.toast('Archivo Excel generado');
+    },
+    pdf: app => {
+      const s = est(app), d = datos(app, s), p = app.store.perfil;
+      descargar(L.nombreArchivo(d.libro, p.rif, s.periodo, 'pdf'), X.pdfLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo }), 'application/pdf');
+      app.toast('PDF generado');
+    },
+    'cerrar-mes': app => cerrarPeriodo(app, est(app).periodo),
+    'sim-contingencia': app => simularContingencia(app, est(app).periodo),
+    'txt-q': (app, el) => { est(app).quincena = Number(el.dataset.q); app.render(); },
+    'txt-35': app => {
+      const s = est(app), r = X.txtForma35({ retenciones: app.retenciones.listar(), periodo: s.periodo, quincena: s.quincena ?? 0 });
+      if (!r.lineas) { app.toast('No hay comprobantes de IVA en ese período.', true); return; }
+      descargar(X.nombreTxt(s.periodo, s.quincena ?? 0), r.texto, 'text/plain;charset=utf-8'); app.toast(`TXT con ${r.lineas} ${r.lineas === 1 ? 'línea' : 'líneas'}`);
+    },
     csv: app => {
       const s = est(app), d = datos(app, s), p = app.store.perfil;
       descargar(L.nombreArchivo(d.libro, p.rif, s.periodo), L.csvLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo }), 'text/csv;charset=utf-8');
@@ -160,3 +176,51 @@ export default {
     },
   },
 };
+
+/* ---------- Cierre del período (IVA) ---------- */
+const bs = x => `Bs. ${F.fmt(x)}`;
+const fechaHora = iso => { const d = new Date(new Date(iso).getTime() - 4 * 3600e3); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
+function cierreHtml(app, s) {
+  const e = app.cierres.estado(s.periodo), mes = nombrePeriodo(s.periodo);
+  const tarjeta = (cls, titulo, cuerpo, extra = '') => `<div class="aviso ${cls} cierre no-imprimir" role="status"><b>${titulo}</b><div>${cuerpo}</div>${extra}</div>`;
+  const demo = `<button type="button" class="btn chico linea" data-act="sim-contingencia" style="margin-top:10px">Simular contingencia (demostración)</button>`;
+  if (e.estado === 'CERRADO') {
+    if (e.requiereSustitutiva) {
+      const n = e.posteriores;
+      return tarjeta('warn', 'Ya no coincide con lo declarado', `${n === 1 ? 'Entró un documento' : `Entraron ${n} documentos`} después del cierre del ${fechaHora(e.cierre.cerradoEl)}. Declaraste <b>${bs(e.cierre.resumen.saldoAPagar)}</b> a pagar y ahora los libros dan <b>${bs(e.actual.saldoAPagar)}</b>. Presenta una declaración sustitutiva.`, demo);
+    }
+    return tarjeta('ok', `${mes} está cerrado`, `Lo cerraste el ${fechaHora(e.cierre.cerradoEl)}. Coincide con lo declarado: débito fiscal ${bs(e.cierre.resumen.debitoFiscal)}, crédito fiscal ${bs(e.cierre.resumen.creditoFiscal)}, a pagar ${bs(e.cierre.resumen.saldoAPagar)}.`, demo);
+  }
+  if (e.estado === 'TERMINADO') return tarjeta('warn', `${mes} terminó y sigue abierto`, 'Ciérralo cuando declares el IVA. Antes, revisa que estén las facturas de contingencia.', `<button type="button" class="btn chico" data-act="cerrar-mes" style="margin-top:10px">Cerrar el mes</button>`);
+  return tarjeta('', 'Mes en curso', 'El libro se arma solo con cada factura, nota y retención. Al terminar el mes, lo revisas, declaras y cierras.');
+}
+function cerrarPeriodo(app, periodo) {
+  const r = app.cierres.estado(periodo).actual;
+  app.hoja({
+    titulo: `Cerrar el período ${nombrePeriodo(periodo)}`,
+    html: () => `<p class="sub" style="margin:0 0 10px">Queda guardado lo que dicen los libros hoy, que es lo que declaras:</p>
+      <div class="fila"><span class="k">Débito fiscal</span><span class="v num">${bs(r.debitoFiscal)}</span></div><div class="fila"><span class="k">Crédito fiscal</span><span class="v num">${bs(r.creditoFiscal)}</span></div>
+      <div class="fila"><span class="k">IVA retenido por tus clientes</span><span class="v num">${bs(r.retenido)}</span></div><div class="fila total"><span class="k">A pagar</span><span class="v num">${bs(r.saldoAPagar)}</span></div>
+      <p class="sub" style="margin:10px 0 0">Si después se registra algo de ${esc(nombrePeriodo(periodo))} (una factura de contingencia), se marcará y habrá que presentar una declaración sustitutiva. Demostración: no se presenta ninguna declaración.</p>
+      <div class="acciones" style="margin-top:14px"><button type="button" class="btn" data-act="cerrar-ok">Cerrar el período</button><button type="button" class="btn sec2" data-act="cerrar-no">Cancelar</button></div>`,
+    act: { 'cerrar-no': a => a.cerrarHoja(), 'cerrar-ok': a => { try { a.cierres.cerrar(periodo); a.cerrarHoja(); a.render(); a.toast('Período cerrado'); } catch (e) { a.toast(e.message, true); } } },
+  });
+}
+/** Demostración: una factura de contingencia (se emitió con retraso) con fecha dentro del período, registrada ahora. */
+function simularContingencia(app, periodo) {
+  const D = F.draftVacio();
+  const doc = app.store.emitirFactura({ ...D, receptor: { rif: 'V-12345678-9', nombre: 'María Pérez', contribuyente: false }, items: [{ key: 1, descripcion: 'Venta registrada con retraso (contingencia)', cantidad: '1', precio: '100,00', alicuota: 'G', regalo: false }] },
+    { fecha: `${periodo}-14T10:00:00-04:00` });
+  app.render(); app.toast(`Factura ${doc.numero} registrada en ${nombrePeriodo(periodo)}`);
+}
+
+/* ---------- TXT de retenciones de IVA (forma 35) ---------- */
+function txt35Html(app, s) {
+  const q = s.quincena ?? 0, r = X.txtForma35({ retenciones: app.retenciones.listar(), periodo: s.periodo, quincena: q });
+  return `<div class="card no-imprimir"><h2>Retenciones de IVA para declarar · ${esc(nombrePeriodo(s.periodo))}</h2>
+    <p class="sub" style="margin:0 0 10px">El archivo TXT con los comprobantes que emitiste, para cargarlo en la declaración de retenciones de IVA (forma 35).</p>
+    <div class="chips" role="group" aria-label="Período del archivo">${X.quincenas.map(([k, t]) => `<button type="button" class="chip" data-act="txt-q" data-q="${k}" aria-pressed="${q === k}">${t}</button>`).join('')}</div>
+    <div class="sub" style="margin:10px 0 0">${r.lineas ? `${r.comprobantes} ${L.plural(r.comprobantes, 'comprobante', 'comprobantes')} · ${r.lineas} ${L.plural(r.lineas, 'línea', 'líneas')} en el archivo.` : 'No hay comprobantes de IVA emitidos en ese período.'}</div>
+    <div class="acciones" style="margin-top:12px"><button type="button" class="btn linea" data-act="txt-35" ${r.lineas ? '' : 'disabled'}>${ico('bajar')} Descargar TXT</button></div>
+    <div class="aviso" style="margin-top:12px">Demostración: el archivo se genera en el teléfono con el formato de la forma 35 (campos separados por tabulador). Revisa el formato con el equipo antes de usarlo en una declaración real.</div></div>`;
+}

@@ -1,6 +1,7 @@
 /* Cartelera fiscal: lo que debes pagar (vencidas primero) y lo que ya pagaste en los últimos 30 días. */
 import { esc, ico, fechaCorta, bsNeg, plural } from '../ui.js';
 import * as F from '../lib/fiscal.js';
+import { pagarConPlanilla } from './pago-planilla.js';
 import { MESES } from '../ui.js';
 
 const EST = { PAGADA: ['Pagada', 'prio-ok'], VENCIDA: ['Vencida', 'prio-vencida'], PROXIMA: ['Próxima', 'prio-media'], FUTURA: ['', ''], CERRADA: ['', ''] };
@@ -68,15 +69,17 @@ export default {
         <div class="fila"><span class="k">Situación</span><span class="v">${esc(cuando(e))}</span></div>
         <div class="fila"><span class="k">Prioridad</span><span class="v">${t}</span></div>
         <div class="fila"><span class="k">Monto estimado</span><span class="v num">${e.montoEstimado != null ? `Bs. ${F.fmt(e.montoEstimado)}` : 'Sin declarar'}</span></div>
+        ${e.declarada === false ? '<div class="sub" style="margin-top:-6px">Estimado: todavía no has declarado este período.</div>' : ''}
         <div class="aviso" style="margin-top:12px">Esta app te avisa cuándo pagar; el pago se hace por los canales del SENIAT. La fecha es referencial: confírmala en el calendario oficial de tu terminal.</div>
-        <div class="acciones" style="margin-top:12px"><button type="button" class="btn sec2" data-act="ver-cal" data-id="${esc(e.id)}">Ver en el calendario</button></div>`,
-        act: { 'ver-cal': a => { a.s.cal ??= {}; a.s.cal.anio = Number(e.fecha.slice(0, 4)); a.s.calFoco = e.id; a.cerrarHoja(); if (location.hash === '#/cartelera/calendario') a.render(); else a.ir('#/cartelera/calendario'); } } });
+        <div class="acciones" style="margin-top:12px"><button type="button" class="btn" data-act="pagar-pl">Pagar con planilla</button><button type="button" class="btn sec2" data-act="ver-cal" data-id="${esc(e.id)}">Ver en el calendario</button></div>`,
+        act: { 'pagar-pl': a => { a.cerrarHoja(); setTimeout(() => pagarConPlanilla(a, e.id), 0); }, 'ver-cal': a => { a.s.cal ??= {}; a.s.cal.anio = Number(e.fecha.slice(0, 4)); a.s.calFoco = e.id; a.cerrarHoja(); if (location.hash === '#/cartelera/calendario') a.render(); else a.ir('#/cartelera/calendario'); } } });
     },
     'ver-pago': (app, el) => {
       const p = app.cartelera.obtener().pagadas.find(x => x.id === el.dataset.id); if (!p) return;
       app.hoja({ titulo: p.titulo, html: () => `<div class="fila"><span class="k">${p.origen === 'PAGO' ? 'Pagado el' : 'Declarado el'}</span><span class="v">${esc(fechaCorta(p.fecha))}</span></div>
         ${p.monto != null ? `<div class="fila"><span class="k">Monto</span><span class="v num">Bs. ${F.fmt(p.monto)}</span></div>` : ''}
         <div class="fila"><span class="k">Período</span><span class="v">${esc(p.detalle || '—')}</span></div>
+        ${p.planilla ? `<div class="fila"><span class="k">Planilla</span><span class="v num">${esc(p.planilla)}</span></div><div class="fila"><span class="k">Banco</span><span class="v">${esc(p.banco)}</span></div>` : ''}
         <div class="aviso ok" style="margin-top:12px">Datos de demostración.</div>` });
     },
   },

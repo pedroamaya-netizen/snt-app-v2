@@ -89,7 +89,8 @@
       "app": "Órdenes y guías de despacho",
       "muestra": "#/despachos",
       "web": "/invoicing/issued?despacho=lista",
-      "estado": "igual"
+      "estado": "igual",
+      "nota": " «Marcar entregada» con 15 s para deshacer (barra inferior con cuenta regresiva); lo entregado ya no se anula."
     },
     {
       "id": "despacho-nuevo",
@@ -104,7 +105,7 @@
       "muestra": "#/despacho/1",
       "web": "/invoicing/issued?despacho=lista",
       "estado": "igual",
-      "nota": "La tarjeta «Despacho de la mercancía» en la factura se quitó en la web (punto 13, 16/12); aquí se llega desde Despachos."
+      "nota": "La tarjeta «Despacho de la mercancía» en la factura se quitó en la web (punto 13, 16/12); aquí se llega desde Despachos. «Marcar entregada» con 15 s para deshacer (barra inferior con cuenta regresiva); lo entregado ya no se anula."
     },
     {
       "id": "retenciones",
@@ -132,14 +133,16 @@
       "app": "Libros de compra y venta",
       "muestra": "#/libros",
       "web": "/invoicing/books/purchases",
-      "estado": "igual"
+      "estado": "igual",
+      "nota": "18/12: cierre del período con «Ya no coincide con lo declarado» y declaración sustitutiva (simulado, con reloj de demostración en Perfil); exportación a Excel (.xlsx), PDF, CSV e imprimir, generados en el teléfono; TXT de retenciones de IVA forma 35 por mes o quincena (formato por validar con el equipo)."
     },
     {
       "id": "catalogo",
       "app": "Catálogo",
       "muestra": "#/catalogo",
       "web": "",
-      "estado": "igual"
+      "estado": "igual",
+      "nota": "18/12: secciones, código propio, precio y moneda opcionales, e importación desde CSV o Excel (plantilla nombre; seccion; iva; codigo, hasta 2.000 filas, revisión por fila, duplicados actualizar o agregar, secciones nuevas automáticas). Combos: de 2 a 50 productos distintos con su cantidad (hasta 6 decimales); al facturar se expanden en una línea por producto con su alícuota; un producto que está en un combo no se puede eliminar."
     },
     {
       "id": "rif",
@@ -171,7 +174,7 @@
       "muestra": "#/perfil",
       "web": "Menú lateral → Administración del perfil",
       "estado": "adaptada",
-      "nota": "Mismos nombres y mismas 3 opciones que la web. Lo exclusivo del móvil va aparte. El tipo de contribuyente es de solo lectura; el selector queda en «Herramientas de demostración»."
+      "nota": "Mismos nombres y mismas 3 opciones que la web. Lo exclusivo del móvil va aparte. El tipo de contribuyente es de solo lectura; el selector queda en «Herramientas de demostración». Personalización de documentos: logo del contribuyente (PNG/JPEG/WebP ≤ 2 MB) para los PDF."
     },
     {
       "id": "notificaciones",
@@ -281,7 +284,7 @@
       "muestra": "#/estado-cuenta",
       "web": "",
       "estado": "solo-app",
-      "nota": "Replica el «Estado de cuenta» de la versión oficial de rediseño con IVA e ISLR (sin IGTF ni retenciones recibidas). Montos de demostración; falta la fuente real de transacciones y compromisos."
+      "nota": "Replica el «Estado de cuenta» de la versión oficial de rediseño con IVA e ISLR (sin IGTF ni retenciones recibidas). Montos de demostración; falta la fuente real de transacciones y compromisos. Períodos: todo, este mes, 3 meses, este año, año anterior y rango de meses; filtro «No conciliados»."
     },
     {
       "id": "videos",
@@ -313,7 +316,7 @@
       "muestra": "#/perfil/autorizadas",
       "web": "/profile/authorized-people",
       "estado": "adaptada",
-      "nota": "Por confirmar el contenido de la pantalla de la web. Invitar por cédula y rol (Autorizado / Representante legal)."
+      "nota": "Por confirmar el contenido de la pantalla de la web. Invitar por cédula y rol (Autorizado / Representante legal). 18/12: rol de facturación por persona (Solo visualización, Facturador, Administrador, Personalizado) con los seis permisos de la web; las pantallas y botones se bloquean según el rol (simulado)."
     },
     {
       "id": "cambio-clave",
@@ -322,6 +325,70 @@
       "web": "/profile/change-password",
       "estado": "adaptada",
       "nota": "Habilitada también para cuentas de empresa, como en la web. La app oficial la bloquea en sesión de empresa (servidor 403): diferencia por llevar a los líderes."
+    },
+    {
+      "id": "pago-medio-banco",
+      "app": "Nueva factura · medio de pago y banco (paso 3)",
+      "muestra": null,
+      "web": "/invoicing/new",
+      "estado": "igual",
+      "nota": "Medios por forma de pago igual que la web: Bolívares (transferencia, pago móvil, punto de venta, efectivo), Divisas (transferencia en divisas, efectivo en divisas), Mixto (todos). El banco es opcional y no aplica al efectivo. Aparece en el resumen, el documento y el detalle."
+    },
+    {
+      "id": "permisos-facturacion",
+      "app": "Permisos de facturación (pantalla «Sin permiso»)",
+      "muestra": null,
+      "web": "/invoicing/people",
+      "estado": "adaptada",
+      "nota": "Mismos permisos y mensaje que la web: «Tu rol no incluye …». Una persona natural factura por sí misma y siempre los tiene todos. En Perfil → Herramientas de demostración se puede simular el rol propio."
+    },
+    {
+      "id": "contrato-catalogo",
+      "app": "Contrato del catálogo con la app Dart",
+      "muestra": null,
+      "web": "",
+      "estado": "adaptada",
+      "nota": "La app Dart define el producto como {nombre, alicuota, seccionId, codigo} y su catálogo «no lleva precios». Este prototipo agrega precio (2 decimales) y moneda (VES, USD o EUR) como campos adicionales (src/lib/contrato.js); si el backend no los acepta se quitan en un solo lugar."
+    },
+    {
+      "id": "certificado",
+      "app": "Certificado de facturación (estados, solicitud, revocación)",
+      "muestra": "#/certificado",
+      "web": "/invoicing/certificate",
+      "estado": "adaptada",
+      "nota": "Estados de la app Dart: sin certificado, en revisión (EN_TRAMITE), activo, rechazado, vencido y revocado. La solicitud pide cédula, clave de firma con las siete reglas del core (8-64 caracteres, mayúscula, minúscula, número, símbolo, sin repeticiones ni secuencias, ASCII sin espacios) y dónde se guarda. Simulado: el ente certificador se maneja con botones de demostración; sin certificado activo no se puede firmar. Requiere el permiso ADMINISTRAR_CERTIFICADO."
+    },
+    {
+      "id": "mi-codigo",
+      "app": "Mi código para facturas (QR con tu RIF)",
+      "muestra": "#/mi-codigo",
+      "web": "/invoicing (acceso «Mi código»)",
+      "estado": "adaptada",
+      "nota": "Formato de la app Dart: SENIAT:RIF:<RIF sin guiones>; solo lleva el RIF. Persona natural y empresas vinculadas activas. Simulado: el QR se genera en el teléfono (generador propio, sin librerías) y no hay cámara para leerlo; «Con QR» simula la lectura y también acepta escribir el código o el RIF (rechaza lo que no es de la app y el propio código)."
+    },
+    {
+      "id": "empresa-suite",
+      "app": "Mi empresa: expediente, sucursales, accionistas y actividad económica",
+      "muestra": "#/empresa",
+      "web": "/company (expediente, sucursales, accionistas, actividad)",
+      "estado": "adaptada",
+      "nota": "Solo para cuentas J/G; solo lectura. Simulado: los datos se arman a partir del perfil (siempre los mismos para el mismo RIF) y se marcan como demostración; en la app real vienen del expediente del SENIAT y se corrigen actualizando el RIF."
+    },
+    {
+      "id": "push-simulado",
+      "app": "Notificaciones tipo push (aviso emergente)",
+      "muestra": "#/notificaciones",
+      "web": "(sin equivalente web)",
+      "estado": "solo-app",
+      "nota": "Simulado: ningún servidor envía nada. La app genera el aviso arriba del teléfono cuando pasa algo (pago con planilla, entrega confirmada, certificado resuelto) o con «Simular una notificación push». Respeta las preferencias de «Mis notificaciones», tiene interruptor general y deja registro en la bandeja."
+    },
+    {
+      "id": "pago-planilla",
+      "app": "Pagar con planilla (banco, comprobante, conciliación)",
+      "muestra": "#/estado-cuenta",
+      "web": "/payments",
+      "estado": "adaptada",
+      "nota": "Simulado: «Pagar» no mueve dinero ni contacta bancos. Registra el pago en este navegador: sale de «Por pagar» y «Compromisos», el calendario lo marca pagado y el estado de cuenta lo muestra «no conciliado» hasta 2 días después. Planilla en PDF de demostración."
     }
   ],
   "quitadas_en_web": [

@@ -5,6 +5,8 @@ import { escanearCampo } from './escaner.js';
 import { partirRif } from '../lib/directorio.js';
 import * as F from '../lib/fiscal.js';
 import * as R from '../lib/retenciones.js';
+import { mensajeSin } from '../lib/permisos.js';
+import { bajarPdf } from './descargas.js';
 import { lineasRetencionIva, lineasRetencionIslr } from '../lib/compras.js';
 import { plural, cuenta, sinTildes, TIPO_NOMBRE, TT_NOMBRE } from '../lib/libros.js';
 
@@ -56,11 +58,12 @@ export const retenciones = {
     const lista = todas.filter(d => (s.filtro === 'TODOS' || d.tipo === s.filtro)
       && (!q || [d.numero, d.sujeto.nombre, d.sujeto.rif, ...d.lineas.flatMap(l => [l.numeroFactura, l.numeroControl])].some(x => sinTildes(x).includes(q))));
     const vista = lista.slice(0, s.lim), resto = lista.length - vista.length;
-    const b = s.nuevo;
+    const b = s.nuevo, gen = app.acceso.tiene('GENERAR_RETENCIONES');
     return `<p class="sub" style="margin:-8px 0 14px">Retención de IVA (Prov. SNAT/2015/0049) y de ISLR (Decreto 1.808).</p>
       <div class="acciones dos">
-        <button type="button" class="btn" data-act="nueva" data-v="IVA" ${esp ? '' : 'disabled aria-describedby="rt-solo-esp"'}>${ico('plus')} IVA</button>
-        <button type="button" class="btn sec2" data-act="nueva" data-v="ISLR">${ico('plus')} ISLR</button></div>
+        <button type="button" class="btn" data-act="nueva" data-v="IVA" ${esp && gen ? '' : 'disabled aria-describedby="rt-solo-esp"'}>${ico('plus')} IVA</button>
+        <button type="button" class="btn sec2" data-act="nueva" data-v="ISLR" ${gen ? '' : 'disabled'}>${ico('plus')} ISLR</button></div>
+      ${gen ? '' : `<div class="aviso warn" id="rt-sin-permiso">${esc(mensajeSin('GENERAR_RETENCIONES'))}</div>`}
       ${esp ? '' : `<div class="aviso warn" id="rt-solo-esp"><b>La retención de IVA solo la emiten los contribuyentes especiales.</b> Tu perfil es ${esc(F.TIPOS[app.store.perfil.tipo].nombre)}: puedes emitir retenciones de ISLR, o cambiar el tipo de contribuyente en tu perfil para probar la de IVA.
         <div><button type="button" class="lnk" data-ir="#/perfil">Ir a Perfil ${ico('der', 'width="16" height="16"')}</button></div></div>`}
       ${b && (b.sujeto.nombre || b.sujeto.rifNum || b.lineas.some(l => l.base || l.numeroFactura)) ? `<button type="button" class="banner" data-ir="#/retencion/nueva"><span class="banner-ic">${ICO_RETENCION}</span><span class="banner-t">Continuar comprobante sin terminar<small>${esc(R.TIPOS[b.tipo].label)} · paso ${b.paso + 1} de 4</small></span>${ico('der', 'width="18" height="18"')}</button>
@@ -394,12 +397,14 @@ export const retencionDetalle = {
     const plazo = d.tipo === 'IVA' ? R.plazoIva(d.lineas.map(x => x.fecha).sort().pop()) : null;
     return `${documentoHtml(app, d)}
       ${plazo ? `<div class="aviso no-imprimir"><b>Entrega al proveedor:</b> plazo orientativo hasta el ${fechaCorta(plazo)}${d.fechaEmision > plazo ? '. <b>Este comprobante se emitió fuera de plazo.</b>' : '.'}</div>` : ''}
-      <div class="aviso no-imprimir">Comprobante de demostración guardado solo en este navegador. Para el PDF usa «Imprimir» y elige «Guardar como PDF».</div>
-      <div class="acciones no-imprimir"><div class="acciones dos"><button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button><button type="button" class="btn linea" data-act="compartir">${ico('compartir')} Compartir</button></div>
+      <div class="aviso no-imprimir">Comprobante de demostración guardado solo en este navegador. El PDF se genera en el teléfono.</div>
+      <div class="acciones no-imprimir"><div class="acciones dos"><button type="button" class="btn linea" data-act="pdf">${ico('bajar')} PDF</button><button type="button" class="btn linea" data-act="imprimir">${ico('imprimir')} Imprimir</button></div>
+        <button type="button" class="btn linea" data-act="compartir">${ico('compartir')} Compartir</button>
         <button type="button" class="btn peligro" data-act="eliminar">${ico('basura')} Eliminar comprobante</button></div>`;
   },
   act: {
     imprimir: () => window.print(),
+    pdf: (app, el, ev, [id]) => bajarPdf(app, 'retencion', app.retenciones.obtener(id)),
     compartir: async (app, el, ev, [id]) => {
       const d = app.retenciones.obtener(id), texto = R.resumenTexto(d);
       try { if (navigator.share) await navigator.share({ title: `Retención Nº ${d.numero}`, text: texto }); else { await navigator.clipboard.writeText(texto); app.toast('Resumen copiado'); } } catch { /* cancelado */ }

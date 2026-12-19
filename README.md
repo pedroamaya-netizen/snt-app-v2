@@ -25,6 +25,27 @@ npm run bcv   # regenera src/lib/bcv.js desde snt-web (prototype/invoice/react/b
 | `src/views/*` | Pantallas |
 | `test/*` | Pruebas |
 
+## Qué es simulado
+Esta app **siempre trabaja con datos de demostración, sin red**: no se envía nada a ningún servidor. Cada conexión real se reemplaza por una simulación fiel y se avisa en pantalla con «demostración».
+- **Cierre del período (Libros):** se guarda lo que decían los libros el día del cierre; no se presenta ninguna declaración. Un reloj de demostración (Perfil → Herramientas de demostración) permite ver un mes terminado.
+- **Exportar libros:** Excel (.xlsx), PDF y CSV se generan en el navegador (sin librerías); el PDF lleva la nota «Demostración: sin validez fiscal».
+- **TXT de retenciones de IVA (forma 35):** se arma en el teléfono con campos separados por tabulador; el formato debe validarse con el equipo antes de usarlo en una declaración real.
+- **Roles y permisos de facturación:** el rol propio se simula en Perfil; las demás personas son de ejemplo. En la app real los asigna quien gestiona las personas y accesos de la empresa.
+- **Importar catálogo:** el archivo se lee en el dispositivo; no se sube a ningún lado.
+- **Certificado de facturación:** el ente certificador se maneja con botones de demostración (Aprobar, Rechazar, Hacer que venza). La clave de firma sigue las 7 reglas del core y se guarda solo como huella (no reversible); sin certificado activo no se puede firmar. Servicios → «Certificado de facturación».
+- **Firma:** PIN (5 intentos y bloqueo de 15 min) y rostro simulado; no hay biometría real.
+- **PDF de documentos** (factura, notas, proforma, despacho, retención, RIF, planilla de pago): se generan en el navegador, sin librerías, y llevan la nota «Demostración: sin validez fiscal» y un QR de verificación simulado. El QR es de generación propia (probado con un decodificador interno, **no con un lector real**).
+- **XML «firmado»:** simulado; lleva `demostracion="true"` y una `SignatureValue` ficticia. No es un documento fiscal.
+- **Logo del contribuyente:** PNG, JPEG o WebP de hasta 2 MB, guardado solo en este navegador (Perfil → «Personalización de documentos»); sale debajo del logo del SENIAT en los PDF.
+- **Combos del catálogo:** de 2 a 50 productos; al facturar se expanden en una línea por producto.
+- **Cobrar, Con QR y Mi código:** «Mi código» arma `SENIAT:RIF:<RIF>` (formato de la app Dart); no hay cámara, así que «Con QR» simula la lectura (o acepta escribir el código). «Cobrar» prepara una factura de un solo concepto y deja en el paso de pago y firma.
+- **Marcar entregada:** con 15 s para deshacer; lo entregado ya no se anula.
+- **Acceso con clave:** imagen de verificación (captcha) generada en el teléfono; recuperar clave/usuario y activar cuenta usan un código de 6 dígitos que **se muestra en pantalla** (no se envía correo).
+- **Pago con planilla:** no mueve dinero ni contacta bancos; registra el pago en este navegador (cartelera, calendario y estado de cuenta quedan coherentes) y lo deja «no conciliado» 2 días.
+- **Notificaciones push:** ningún servidor las envía; la app genera el aviso emergente cuando pasa algo o con «Simular una notificación push».
+- **Mi empresa** (expediente, sucursales, accionistas, actividad económica): datos de demostración de solo lectura, siempre iguales para el mismo RIF.
+- **Contrato de datos:** `src/lib/contrato.js` documenta lo que viajaría al backend (ver la diferencia con la app Dart en `docs/paridad.json`, fila «contrato-catalogo»).
+
 ## Notas y límites
 - Es una **demostración**: sin firma, sin conexión al core; el número de control es local. Los documentos emitidos se guardan por valor: editar el catálogo o cambiar la tasa nunca los modifica.
 - Las tasas BCV (`2026-12-11`) y la Unidad Tributaria (Bs. 43) son parametrizables y deben validarse con el equipo tributario. El calendario por terminal es **referencial**.

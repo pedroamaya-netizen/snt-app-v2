@@ -11,7 +11,7 @@ const rutas = [...bloque.matchAll(/\[(\/\^#.*?\$\/),\s*[A-Za-z]+\]/g)].map(m => 
 const archivos = [];
 (function recorrer(d) { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? recorrer(p) : /\.js$/.test(f) && archivos.push(p); } })(raiz);
 const DESHABILITADAS = new Set(['#/contingencia']);   // «Próximamente»: el botón está deshabilitado
-const PLANTILLAS = { '#/cartelera/${k}': ['#/cartelera/pagar', '#/cartelera/calendario', '#/cartelera/pagadas'] };
+const PLANTILLAS = { '#/cartelera/${k}': ['#/cartelera/pagar', '#/cartelera/calendario', '#/cartelera/pagadas'], '#/empresa/${k}': ['#/empresa/expediente', '#/empresa/sucursales', '#/empresa/accionistas', '#/empresa/actividad'] };
 
 test('todo enlace #/… de src/ corresponde a una ruta de app.js', () => {
   const rotos = [];
