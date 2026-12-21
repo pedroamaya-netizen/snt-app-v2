@@ -39,9 +39,12 @@ export function montarSelectores(tel) {
     document.addEventListener('keydown', teclas, true);
   }
   const esSelector = el => { const s = el?.closest?.('select:not([multiple])'); return s && !s.disabled && tel.contains(s) ? s : null; };
-  tel.addEventListener('mousedown', ev => { const s = esSelector(ev.target); if (s) { ev.preventDefault(); s.focus({ preventScroll: true }); velo ? cerrar() : abrir(s); } });
+  // El menú se abre al apretar (mousedown). El «click» del mismo gesto cae sobre el velo recién creado y lo cerraba al instante: se descarta.
+  let clickDelGesto = false;
+  tel.addEventListener('mousedown', ev => { const s = esSelector(ev.target); if (s) { ev.preventDefault(); s.focus({ preventScroll: true }); if (velo) { cerrar(); clickDelGesto = false; } else { abrir(s); clickDelGesto = true; } } else clickDelGesto = false; });
   tel.addEventListener('keydown', ev => { const s = esSelector(ev.target); if (s && !velo && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(ev.key)) { ev.preventDefault(); abrir(s); } });
   tel.addEventListener('click', ev => {
+    if (clickDelGesto) { clickDelGesto = false; return; }
     if (!velo) return;
     const op = ev.target.closest('.sel-op');
     if (op) { const s = origen, i = Number(op.dataset.i); cerrar(); if (s && s.selectedIndex !== i) { s.selectedIndex = i; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } return; }

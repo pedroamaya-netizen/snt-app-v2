@@ -96,7 +96,7 @@ function paso0(app, st, c) {
 
 /* ---------- paso 2: destinatario ---------- */
 function filaRif({ tipos, tipo, num, ent, entTipo, ek, f, et, max, qr }) {
-  return `<div class="dp-rif ${qr ? 'con-qr' : ''}"><label class="campo"><span>Tipo</span><select data-f="${f}t" data-in="${entTipo}" aria-label="Tipo de documento de ${esc(et)}">${opts(tipos.map(t => [t, t]), tipo)}</select></label>
+  return `<div class="dp-rif ${qr ? 'con-qr' : ''}"><label class="campo"><span>Tipo</span><select data-f="${f}t" data-in="${entTipo}" aria-label="Tipo de documento: ${esc(et)}">${opts(tipos.map(t => [t, t]), tipo)}</select></label>
     <label class="campo"><span>${esc(et)}</span><input type="text" inputmode="numeric" data-f="${f}n" data-in="${ent}" data-ek="${ek}" value="${esc(num)}" maxlength="${max}" autocomplete="off" placeholder="Solo números"></label>${qr ? `<button type="button" class="btn-qr" data-act="${qr}" aria-label="Escanear el código QR: ${esc(et)}">${ico('escanear', 'width="22" height="22"')}</button>` : ''}</div>${slotErr(ek)}`;
 }
 const consultaHtml = (r, lbl) => (r?.cargando ? '<div class="dp-consulta buscando" role="status"><span class="spin" aria-hidden="true"></span>Consultando…</div>' : r ? `<div class="dp-consulta ${r.ok ? 'ok' : 'no'}" role="status">${esc(r.msg)}</div>` : '');
@@ -105,7 +105,7 @@ function paso1(app, st, c) {
   const emisor = grupo('Emisor', 'Quien despacha la mercancía.', `${dato('Nombre o razón social', conFac ? factura.emisor.nombre : p.nombre)}${dato('RIF', conFac ? factura.emisor.rif : p.rif)}
     ${conFac ? dato('Domicilio fiscal', factura.emisor.domicilio) : campo({ et: 'Domicilio fiscal', f: 'dom', ent: 'domicilio', v: st.domicilio, ek: 'domicilio', max: 250, ayuda: 'Sale de tu perfil; puedes corregirlo para este documento.' })}`);
   const receptor = grupo('Receptor', 'A quién y adónde va la mercancía.', `${conFac ? `${dato('Nombre o razón social', factura.receptor.nombre)}${dato('RIF', factura.receptor.rif)}`
-    : `${filaRif({ tipos: FM.TIPOS_DOC, tipo: st.destTipo, num: st.destNum, ent: 'destNum', entTipo: 'destTipo', ek: 'rif', f: 'dest', et: 'RIF o cédula del destinatario', max: 10, qr: 'qr-dest' })}
+    : `${filaRif({ tipos: FM.TIPOS_DOC, tipo: st.destTipo, num: st.destNum, ent: 'destNum', entTipo: 'destTipo', ek: 'rif', f: 'dest', et: 'No. de Documento', max: 10, qr: 'qr-dest' })}
       <button type="button" class="btn linea dp-consultar" data-act="consultar-dest" disabled>Consultar</button><div data-slot="consulta-dest">${consultaHtml(st.consulta.dest)}</div>
       ${campo({ et: 'Nombre o razón social', f: 'dnom', ent: 'destNombre', v: st.destNombre, ek: 'nombre', max: 150, opc: st.motivo === 'TRASLADO_ALMACENES', ayuda: st.motivo === 'TRASLADO_ALMACENES' ? 'Si lo dejas vacío, eres tú mismo (traslado entre tus almacenes).' : '' })}`}
     <label class="campo"><span>Dirección de destino</span><textarea data-f="ddir" data-in="direccion" data-ek="direccion" maxlength="250" rows="3" autocomplete="off">${esc(st.direccion)}</textarea></label>${slotErr('direccion')}<div class="ayuda" data-slot="cdir"></div>`);

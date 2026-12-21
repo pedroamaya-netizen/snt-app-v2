@@ -887,6 +887,10 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 .btn-qr:active { transform: scale(.96); background: var(--azul-50); }
 .btn-qr:focus-visible { outline: 3px solid rgba(49, 88, 184, .35); outline-offset: 2px; }
 .dp-rif.con-qr { grid-template-columns: 88px minmax(0, 1fr) 52px; }
+/* Tipo, número y botón del escáner alineados por abajo, aunque una etiqueta ocupe dos líneas; el botón mide lo mismo que los campos. */
+.dp-rif { align-items: end; }
+.dp-rif .campo > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-rif .btn-qr { align-self: end; margin-bottom: var(--sep-campo, 14px); }   /* igual que el margen inferior de los campos vecinos */
 
 /* ---- Entrada: bienvenida, ingreso con rostro y «Preparando tu inicio» ---- */
 .telefono.entrada .vista { padding: 0; overflow: hidden; position: relative; scroll-behavior: auto; }
