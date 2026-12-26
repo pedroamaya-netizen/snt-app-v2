@@ -1094,3 +1094,7 @@ input[type=date]::-webkit-calendar-picker-indicator { width: 18px; height: 18px;
 .push-app i { font-style: normal; color: #9a6200; }
 .push-x { all: unset; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #7b8494; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .push { transition: opacity 120ms linear; transform: none; } }
+
+.notif-ir { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--azul-600); }
+.rt-benef { display: grid; justify-items: start; gap: 2px; }
+.rt-benef .lnk { padding: 4px 0 0; }

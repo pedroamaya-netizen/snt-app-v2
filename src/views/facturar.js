@@ -6,8 +6,7 @@ import * as F from '../lib/fiscal.js';
 import { CURRENCY_OPTIONS, rateBadge, priceFromForeign, repriceItems, isForeign, rateOf, toForeign } from '../lib/bcv.js';
 import { TIPOS_RIF, rifPartes, consultarRif, partirRif } from '../lib/directorio.js';
 import { firma, PIN_DEMO } from '../lib/firma.js';
-import { bloqueoCertificado } from './certificado.js';
-import { confirmarConRostro } from './rostro.js';
+import { pedirFirma } from './hoja-firma.js';
 import { escanearCampo } from './escaner.js';
 import { precioEtq } from '../lib/catalogo-moneda.js';
 import { expandir } from '../lib/combos.js';
@@ -249,28 +248,8 @@ const periodoCerrado = (app, dp) => String(dp.fechaEmision).slice(0, 7) < new Da
 
 /* ---------- firma (simulada) ---------- */
 function hojaFirma(app, alFirmar) {
-  if (bloqueoCertificado(app)) return;
-  const f = { pin: '', error: '', cerrada: false, ocupada: false };
-  const etiqueta = estado(app).tipoDoc === 'PROFORMA' ? 'Proforma guardada' : 'Factura emitida';
-  const terminar = (a, r) => { if (f.ocupada) return; f.ocupada = true; confirmarConRostro(document.getElementById('telefono'), { final: etiqueta }, () => { a.cerrarHoja(); alFirmar(r); }); };
-  const html = () => {
-    const bloq = firma.bloqueadoHasta();
-    return `<p class="sub" style="margin:0 0 12px">Para emitir el documento firma con tu certificado de facturación. Es una demostración: no tiene validez fiscal.</p>
-      ${bloq ? `<div class="aviso mal">La firma está bloqueada por intentos fallidos hasta ${esc(bloq.slice(11, 16))}. Usa «Firmar con rostro o huella».</div>` : `<label class="campo"><span>PIN de firma</span><input type="password" data-f="pin" data-in="pin" value="${esc(f.pin)}" autocomplete="off" placeholder="Tu PIN" ${f.error ? 'class="malo"' : ''}></label>
-      ${f.error ? `<div class="err" role="alert">${esc(f.error)}</div>` : `<div class="ayuda">PIN de la cuenta de demostración: <b>${esc(PIN_DEMO)}</b>. Tras 5 fallos se bloquea 15 minutos.</div>`}`}
-      <div class="acciones" style="margin-top:14px">
-        ${bloq ? '' : '<button type="button" class="btn" data-act="firmar-pin">Firmar con PIN</button>'}
-        <button type="button" class="btn sec2" data-act="firmar-app">${ico('escanear')} Firmar con rostro o huella</button></div>
-      <p class="sub" style="margin:10px 0 0;text-align:center">Confirmarás con tu rostro o tu huella.</p>`;
-  };
-  app.hoja({
-    titulo: 'Firmar y emitir', html, alCerrar: () => { f.cerrada = true; },
-    entrada: { pin: (a, el) => { f.pin = el.value; } },
-    act: {
-      'firmar-pin': a => { try { terminar(a, firma.verificarPin(f.pin)); } catch (e) { f.error = e.message; a.refrescarHoja(); } },
-      'firmar-app': a => terminar(a, firma.simulada()),
-    },
-  });
+  const final = estado(app).tipoDoc === 'PROFORMA' ? 'Proforma guardada' : 'Factura emitida';
+  pedirFirma(app, { titulo: 'Firmar y emitir', intro: 'Para emitir el documento firma con tu certificado de facturación.', final, alFirmar });
 }
 
 function emitir(app, firmaDatos) {

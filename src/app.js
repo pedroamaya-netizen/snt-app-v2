@@ -36,6 +36,8 @@ import { crearDespachos } from './lib/despachos.js';
 import { crearRetenciones } from './lib/retenciones.js';
 import { crearCompras } from './lib/compras.js';
 import { crearCierres } from './lib/cierres.js';
+import { crearDeclaraciones } from './lib/declaraciones.js';
+import { aporteDpp, renta } from './views/declaraciones.js';
 import { crearAcceso } from './lib/permisos.js';
 import { crearCertificado } from './lib/certificado.js';
 import miCodigo from './views/mi-codigo.js';
@@ -46,7 +48,7 @@ import { sinPermiso } from './views/sin-permiso.js';
 
 const RUTAS = [
   [/^#\/inicio$/, inicio], [/^#\/estado-cuenta$/, estadoCuenta], [/^#\/facturar$/, emitidas], [/^#\/factura\/nueva$/, facturar], [/^#\/doc\/([^/]+)$/, detalle],
-  [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/catalogo$/, catalogo],
+  [/^#\/nc\/([^/]+)$/, notaCredito], [/^#\/nd\/([^/]+)$/, notaDebito], [/^#\/libros$/, libros], [/^#\/dpp$/, aporteDpp], [/^#\/renta$/, renta], [/^#\/catalogo$/, catalogo],
   [/^#\/rif\/actualizar$/, rifActualizar], [/^#\/perfil$/, perfil], [/^#\/perfil\/actualizar$/, perfilEditar], [/^#\/perfil\/empresas$/, perfilEmpresas], [/^#\/vincular-empresa$/, vincularEmpresa], [/^#\/videos$/, videos], [/^#\/video\/([^/]+)$/, reproductor], [/^#\/reportar$/, reportar], [/^#\/perfil\/autorizadas$/, perfilAutorizadas], [/^#\/perfil\/domicilio$/, perfilDomicilio], [/^#\/perfil\/sesiones$/, perfilSesiones], [/^#\/perfil\/biometria$/, perfilBiometria], [/^#\/perfil\/notificaciones$/, perfilNotificaciones], [/^#\/ayuda$/, ayuda], [/^#\/ayuda\/soporte$/, soporte], [/^#\/ayuda\/oficinas$/, oficinas], [/^#\/privacidad$/, privacidad], [/^#\/rif$/, rif], [/^#\/servicios$/, servicios], [/^#\/cartelera(?:\/(pagar|calendario|pagadas))?$/, cartelera], [/^#\/notificaciones$/, notificaciones],
   [/^#\/certificado$/, certificado], [/^#\/mi-codigo$/, miCodigo], [/^#\/empresa(?:\/(expediente|sucursales|accionistas|actividad))?$/, empresaSuite], [/^#\/despachos$/, despachos], [/^#\/despacho\/nuevo$/, despachoNuevo], [/^#\/despacho\/([^/]+)$/, despachoDetalle],
   [/^#\/retenciones$/, retenciones], [/^#\/retencion\/nueva$/, retencionNueva], [/^#\/retencion\/([^/]+)$/, retencionDetalle],
@@ -170,6 +172,7 @@ app.despachos = crearDespachos(app);
 app.retenciones = crearRetenciones(app);
 app.compras = crearCompras(app);
 app.cierres = crearCierres(app);
+app.declaraciones = crearDeclaraciones(app);
 app.acceso = crearAcceso(app);
 app.certificado = crearCertificado(app);
 app.personalizacion = crearPersonalizacion(app);
@@ -179,7 +182,7 @@ app.avisos = crearAvisos(app);
 app.push = crearPush(app);
 app.notificaciones = crearNotificaciones(app);
 app.despachos.suscribir?.(ev => { if (ev.tipo === 'entrega-confirmada') { const d = app.despachos.obtener(ev.id); app.push.enviar({ categoria: 'despachos', titulo: 'Despacho entregado', texto: d ? `${d.tipoEtiqueta ?? 'Despacho'} Nº ${d.numero} para ${d.destinatario?.nombre ?? 'tu cliente'}.` : 'Se marcó como entregado.', ir: d ? `#/despacho/${d.id}` : '#/despachos', icono: 'camion' }); } });
-app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cierres, app.acceso, app.certificado, app.personalizacion, app.cartelera, app.push, app.notificaciones, app.cuenta];
+app.modulos = () => [app.despachos, app.retenciones, app.compras, app.cierres, app.declaraciones, app.acceso, app.certificado, app.personalizacion, app.cartelera, app.push, app.notificaciones, app.cuenta];
 app.reiniciarTodo = ({ conDatos }) => { app.store.reiniciar({ conDatos }); app.modulos().forEach(m => m.reiniciar?.({ conDatos, modo: conDatos === true ? 'demo' : (conDatos || 'vacio') })); app.s = {}; };
 store.subscribe(() => { /* las vistas se repintan en cada acción */ });
 

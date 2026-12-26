@@ -119,7 +119,8 @@
       "app": "Nueva retención",
       "muestra": "#/retencion/nueva",
       "web": "/invoicing/received?retencion=lista",
-      "estado": "igual"
+      "estado": "igual",
+      "nota": "La de ISLR se abre desde la factura recibida con el documento cargado y se firma al emitir."
     },
     {
       "id": "retencion",
@@ -134,7 +135,47 @@
       "muestra": "#/libros",
       "web": "/invoicing/books/purchases",
       "estado": "igual",
-      "nota": "18/12: cierre del período con «Ya no coincide con lo declarado» y declaración sustitutiva (simulado, con reloj de demostración en Perfil); exportación a Excel (.xlsx), PDF, CSV e imprimir, generados en el teléfono; TXT de retenciones de IVA forma 35 por mes o quincena (formato por validar con el equipo)."
+      "nota": "26/12: igual que la versión móvil: pestañas con conteo, búsqueda sin acentos, filtros por tipo, páginas de 20/50/100, resumen del 100 % fijo y plegable, NC en rojo, anuladas en cero, período cerrado de solo lectura, ejemplo de 300 documentos; Libro oficial (PDF), Excel completo y vista filtrada no oficial, CSV e imprimir; TXT forma 35. Todo generado en el teléfono."
+    },
+    {
+      "id": "declaracion-iva",
+      "app": "Declaración de IVA · forma 99030",
+      "muestra": "#/libros",
+      "web": "",
+      "estado": "adaptada",
+      "nota": "Demostración en Libros: casillas en tres partes, presentar y sustituir con firma. Fórmulas del servidor de demostración, más la alícuota adicional, las importaciones y las exportaciones sumadas de los libros; sin validar por el equipo tributario."
+    },
+    {
+      "id": "declaracion-35",
+      "app": "Retenciones de IVA · forma 35",
+      "muestra": "#/libros",
+      "web": "",
+      "estado": "adaptada",
+      "nota": "Libro de compras, solo agentes de retención: por quincena, presentar y sustituir (simulado)."
+    },
+    {
+      "id": "declaracion-igtf",
+      "app": "IGTF · forma 99021",
+      "muestra": "#/libros",
+      "web": "",
+      "estado": "adaptada",
+      "nota": "Libro de ventas, por quincena: originaria y complementaria; oculto si no hay percepción (simulado)."
+    },
+    {
+      "id": "dpp",
+      "app": "Aporte DPP · forma 99019",
+      "muestra": "#/dpp",
+      "web": "",
+      "estado": "adaptada",
+      "nota": "Desde Facturar. Salario mínimo y tasa de demostración; una declaración por mes (simulado)."
+    },
+    {
+      "id": "renta",
+      "app": "Renta (ISLR) definitiva y estimada",
+      "muestra": "#/renta",
+      "web": "",
+      "estado": "adaptada",
+      "nota": "Desde Facturar. Planilla por apartados, Calcular y Presentar con firma (simulado)."
     },
     {
       "id": "catalogo",
@@ -182,7 +223,7 @@
       "muestra": "#/notificaciones",
       "web": "",
       "estado": "solo-app",
-      "nota": "Ventaja móvil: avisos de pagos y pendientes."
+      "nota": "Ventaja móvil: avisos de pagos y pendientes. Avisos de factura, nota de crédito, nota de débito y retención de IVA recibidas, con «Ir a la pantalla» (simulados)."
     },
     {
       "id": "escaner",

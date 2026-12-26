@@ -1,32 +1,40 @@
-/* Libros de Compra y Venta (Reglamento General de la Ley del IVA, arts. 71-75).
- * Móvil: cada renglón es una fila tocable (fecha, nombre, tipo con nombre completo, total) que abre una hoja con TODAS las columnas
- * legales; la tabla ancha completa sigue disponible con «Ver tabla completa». Exporta CSV e imprime.
- * Estado: app.s.libro = { libro: 'ventas'|'compras', tab: 'X'|'C'|'N'|'L', periodo, lim, tabla, imprimiendo }.
- * Las NC restan (−) y las ND suman (+); los anulados se ven tachados y no suman. Datos: src/lib/libros.js. */
+/* Libros de Compra y Venta (Reglamento General de la Ley del IVA, arts. 71-75), como en la versión móvil de snt-app:
+ * pestañas «Libro de ventas (n)» / «Libro de compras (n)», buscador sin acentos, filtros por tipo, páginas de 20/50/100 y un resumen
+ * del 100 % del período (fijo y plegable, y completo debajo de la lista). Filtrar o paginar solo cambia lo que se ve.
+ * Cada renglón abre una hoja con TODAS las columnas legales; la tabla ancha sigue con «Ver tabla completa».
+ * Si el libro del período está vacío se muestran datos de ejemplo (demostración, src/lib/libros-ejemplo.js).
+ * Estado: app.s.libro = { libro, periodo, q, tipo, pag, porPag, tabla, ejemplo, abierto, imprimiendo }. */
 import { esc, ico, nombrePeriodo, periodoDe, sumaMes, bsNeg } from '../ui.js';
 import * as F from '../lib/fiscal.js';
 import * as L from '../lib/libros.js';
+import { librosEjemplo } from '../lib/libros-ejemplo.js';
 import { bloqueReporteX } from './inicio.js';
 import * as X from '../lib/libros-export.js';
+import { tarjetaIva, tarjeta35, tarjetaIgtf, accionesLibros } from './declaraciones.js';
 import { descargar } from '../lib/descarga.js';
 
-const POR_PAGINA = 40;
+const hoyIso = app => new Date(app.hoy().getTime() - 4 * 3600e3).toISOString();
 const est = app => {
   const s = (app.s.libro ??= {});
   s.libro = s.libro === 'compras' ? 'compras' : 'ventas';
-  s.periodo ??= periodoDe(new Date(app.hoy().getTime() - 4 * 3600e3).toISOString());
-  s.tab = ['X', 'C', 'N', 'L'].includes(s.tab) ? s.tab : 'X';
-  if (s.libro === 'compras' && (s.tab === 'C' || s.tab === 'N')) s.tab = 'L';
-  if (s.libro === 'ventas' && s.tab === 'L') s.tab = 'X';
-  s.lim ??= POR_PAGINA; s.tabla ??= false;
+  s.periodo ??= periodoDe(hoyIso(app));
+  s.q ??= ''; s.tipo ??= 'todos'; s.pag ??= 1; s.porPag ??= L.FILAS[0];
+  s.tabla ??= false; s.ejemplo ??= false; s.abierto ??= false;
   return s;
 };
 const n = v => (v < 0 ? `<span class="neg">−${F.fmt(Math.abs(v))}</span>` : F.fmt(v));
-const datos = (app, s) => {
-  const ventas = s.libro === 'ventas';
-  return { ventas, libro: ventas ? 'VENTAS' : 'COMPRAS', rs: ventas ? L.renglonesVentas(app.store.docs, s.periodo) : app.compras.libro(s.periodo).renglones };
-};
-const vacio = s => `<div class="card vacio">No hay documentos en ${esc(nombrePeriodo(s.periodo))}.</div>`;
+/** Los renglones de un libro en el período; si no hay ninguno (o se pide), los de ejemplo. Los meses futuros quedan vacíos. */
+function libroDe(app, s, cual) {
+  const ventas = cual === 'ventas';
+  const reales = ventas ? L.renglonesVentas(app.store.docs, s.periodo) : app.compras.libro(s.periodo).renglones;
+  const hoy = hoyIso(app).slice(0, 10), mes = hoy.slice(0, 7);
+  const ejemplo = s.periodo <= mes && (s.ejemplo || !reales.length);
+  const rs = ejemplo ? librosEjemplo(ventas ? 'VENTAS' : 'COMPRAS', s.periodo, s.periodo === mes ? Number(hoy.slice(8)) : 28) : reales;
+  return { ventas, libro: ventas ? 'VENTAS' : 'COMPRAS', rs, ejemplo, hayReales: reales.length > 0 };
+}
+const datos = (app, s) => libroDe(app, s, s.libro);
+const hayFiltro = s => !!s.q.trim() || s.tipo !== 'todos';
+const marcaDe = d => (d.ejemplo ? 'DATOS DE EJEMPLO' : '');
 
 /* ---------- Resumen ---------- */
 function cuadroResumen(titulo, intro, lineas, etqIva) {
@@ -34,49 +42,74 @@ function cuadroResumen(titulo, intro, lineas, etqIva) {
     ${lineas.map(l => `<div class="rl ${l.fuerte ? 'fuerte' : ''} ${l.sub ? 'sub-l' : ''} ${l.nota ? 'nota' : ''}"><span class="rl-t">${esc(l.label)}</span>
       <span class="rl-c">${l.base != null ? `<span><small>Base imponible</small><b class="num">${n(l.base)}</b></span>` : '<span></span>'}${l.iva != null ? `<span><small>${etqIva}</small><b class="num">${n(l.iva)}</b></span>` : '<span></span>'}</span></div>`).join('')}</div>`;
 }
-function vistaResumen(app, s, d) {
+function resumenCompleto(app, s, d) {
   const vivos = d.rs.filter(r => !r.anulado), anul = d.rs.length - vivos.length;
-  const cab = `<p class="sub" style="margin:0 0 6px"><b>${L.cuenta(vivos.length, 'documento', 'documentos')}</b>${anul ? ` · ${L.cuenta(anul, 'anulado', 'anulados')} (no suman)` : ''}</p>`;
+  const cab = `<h2 class="lb-titulo">Resumen completo · 100 % del período</h2><p class="sub" style="margin:0 0 6px"><b>${L.cuenta(vivos.length, 'documento', 'documentos')}</b>${anul ? ` · ${L.cuenta(anul, 'anulado', 'anulados')} (en cero)` : ''}. No cambia al buscar, filtrar ni pasar de página.</p>`;
   if (d.ventas) {
     const pc = L.porComprador(d.rs);
-    return `${cab}${bloqueReporteX(F.reporteX(app.store.docs, s.periodo))}
+    return `${cab}${totalesCard('Totales del período', L.sumar(d.rs), true)}
       ${cuadroResumen('Resumen del período · art. 73', 'Totales del Libro de Ventas por alícuota: son los montos que se trasladan a la declaración (Forma 30).', L.resumenVentas(d.rs), 'Débito fiscal')}
       <div class="card"><h2>Por tipo de comprador</h2>
         ${[['Contribuyentes', pc.c], ['No contribuyentes', pc.n]].map(([t, v]) => `<div class="rl"><span class="rl-t">${t}</span><span class="rl-c3"><span><small>No gravadas</small><b class="num">${n(v.noGravadas)}</b></span><span><small>Base</small><b class="num">${n(v.base)}</b></span><span><small>Débito</small><b class="num">${n(v.iva)}</b></span></span></div>`).join('')}</div>
-      <p class="sub">Las notas de crédito restan y las de débito suman: los ajustes ya están incluidos en los totales. El IVA 16 % y el 15 % adicional van separados.</p>`;
+      ${d.ejemplo ? '' : bloqueReporteX(F.reporteX(app.store.docs, s.periodo))}`;
   }
-  return `${cab}${cuadroResumen('Resumen del período · art. 75', 'Totales del Libro de Compras por alícuota: son los créditos fiscales que se trasladan a la declaración (Forma 30).', L.resumenCompras(d.rs), 'Crédito fiscal')}
-    <p class="sub">Las notas de crédito restan y las de débito suman. Las importaciones se registran con su planilla.</p>`;
+  return `${cab}${totalesCard('Totales del período', L.sumar(d.rs), false)}
+    ${cuadroResumen('Resumen del período · art. 75', 'Totales del Libro de Compras por alícuota: son los créditos fiscales que se trasladan a la declaración (Forma 30).', L.resumenCompras(d.rs), 'Crédito fiscal')}`;
+}
+
+/** Barra fija al pie, plegable: siempre el 100 % del período. */
+function barraResumen(s, d) {
+  const t = L.sumar(d.rs), anul = d.rs.filter(r => r.anulado).length;
+  const iva = F.r2(t.iva16 + t.iva8 + t.iva16Ad + t.iva15Ad + t.ivaImp), base = F.r2(t.base16 + t.base8 + t.baseAd + t.baseImp);
+  const linea = (k, v) => `<div class="fila"><span class="k">${k}</span><span class="v num">${v}</span></div>`;
+  return `<div class="lb-barra no-imprimir"><button type="button" class="lb-barra-cab" data-act="resumen" aria-expanded="${s.abierto}">
+      <span>${s.abierto ? 'Resumen del período · 100 %' : `Resumen · ${d.rs.length} doc. · <span class="num">${bsNeg(t.total)}</span>`}</span><i class="lb-chev ${s.abierto ? 'on' : ''}" aria-hidden="true">${ico('atras', 'width="16" height="16"')}</i></button>
+    ${s.abierto ? `<div class="lb-barra-cuerpo">${linea('Documentos', anul ? `${d.rs.length} (${L.cuenta(anul, 'anulado', 'anulados')})` : d.rs.length)}${linea('Base imponible', bsNeg(base))}${linea(d.ventas ? 'Débito fiscal' : 'Crédito fiscal', bsNeg(iva))}${linea('IVA retenido', bsNeg(t.retenido))}${linea('Total con IVA', bsNeg(t.total))}</div>` : ''}</div>`;
 }
 
 /* ---------- Lista de renglones ---------- */
-const filaHtml = (r, ventas) => `<button type="button" class="item-doc lb-fila ${r.anulado ? 'anulado' : ''}" data-act="fila" data-id="${esc(r.id)}" aria-label="Ver los datos legales de ${esc(L.TIPO_NOMBRE[r.tipo])} ${esc(r.numero)}">
+const filaHtml = (r, ventas) => `<button type="button" class="item-doc lb-fila ${r.anulado ? 'anulado' : ''} ${r.tipo === 'NC' ? 'es-nc' : ''}" data-act="fila" data-id="${esc(r.id)}" aria-label="Ver los datos legales de ${esc(L.TIPO_NOMBRE[r.tipo])} ${esc(r.numero)}">
   <span class="t">${esc(r.nombre || '—')}</span><span class="m num">${bsNeg(r.montos.total)}</span>
-  <span class="s">${L.dmy(r.fecha)} · ${esc(L.TIPO_NOMBRE[r.tipo] ?? r.tipo)} <span class="nro">${esc(r.numero)}</span></span>
-  <span class="b">${r.anulado ? '<span class="badge anulado">Anulada</span>' : !ventas && r.ret ? '<span class="badge ok">IVA retenido</span>' : ''}</span></button>`;
+  <span class="s">${r.n}. ${L.dmy(r.fecha)} · <span class="lb-tipo">${esc(L.TIPO_NOMBRE[r.tipo] ?? r.tipo)}</span> <span class="nro">${esc(r.numero)}</span>${r.afecta ? ` · afecta <span class="nro">${esc(r.afecta)}</span>` : ''} · <span class="rif">${esc(L.rifVisible(r.rif))}</span></span>
+  <span class="b">${r.anulado ? '<span class="badge lb-anulada">Anulada</span>' : r.ret ? `<span class="badge ok">${ventas ? 'Con retención' : 'IVA retenido'}</span>` : ''}</span></button>`;
 function totalesCard(titulo, t, ventas) {
   const f = (k, v, cls = '') => `<div class="fila ${cls}"><span class="k">${k}</span><span class="v num">${bsNeg(v)}</span></div>`;
   const base = F.r2(t.base16 + t.base8 + t.baseAd + t.baseImp), iva = F.r2(t.iva16 + t.iva8 + t.iva16Ad + t.iva15Ad + t.ivaImp);
   return `<div class="card"><h2>${titulo}</h2>${f('Base imponible', base)}${f(ventas ? 'Débito fiscal (IVA)' : 'Crédito fiscal (IVA)', iva)}${f(ventas ? 'Ventas no gravadas' : 'Sin derecho a crédito', t.noGravadas)}
     ${ventas ? f('Exportación', t.exportacion) : ''}${f('IVA retenido', t.retenido)}${f('Total con IVA', t.total, 'total')}</div>`;
 }
-function tablaAncha(libro, rs, limite) {
-  const txt = L.TEXTO[libro], din = L.COL_MONTO[libro], vista = limite ? rs.slice(0, limite) : rs, t = L.sumar(rs);
+function tablaAncha(libro, rs) {
+  const txt = L.TEXTO[libro], din = L.COL_MONTO[libro];
   return `<div class="scroll-x"><table class="libro lb-tabla"><thead>
     <tr class="gr"><th colspan="${txt.length}"></th>${L.grupos(din).map(g => `<th colspan="${g.span}" class="gr">${esc(g.t)}</th>`).join('')}</tr>
     <tr>${txt.map(c => `<th class="t">${esc(c.c)}</th>`).join('')}${din.map(c => `<th>${esc(c.t)}</th>`).join('')}</tr></thead><tbody>
-    ${vista.map(r => `<tr class="${r.anulado ? 'anulado' : ''}">${txt.map(c => `<td class="t ${c.k === 'nombre' ? 'nom' : ''}">${esc(L.valorTexto(r, c.k)) || '—'}</td>`).join('')}${din.map(c => `<td class="num">${n(r.montos[c.k])}</td>`).join('')}</tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="${txt.length}" class="t">Totales · ${L.cuenta(rs.length, 'documento', 'documentos')}</td>${din.map(c => `<td class="num">${n(t[c.k])}</td>`).join('')}</tr></tfoot></table></div>`;
+    ${rs.map(r => `<tr class="${r.anulado ? 'anulado' : ''}">${txt.map(c => `<td class="t ${c.k === 'nombre' ? 'nom' : ''}">${esc(L.valorTexto(r, c.k)) || '—'}</td>`).join('')}${din.map(c => `<td class="num">${n(r.montos[c.k])}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>`;
 }
-function vistaLista(app, s, d, lista) {
-  if (!lista.length) return vacio(s);
-  const vista = lista.slice(0, s.lim), resto = lista.length - vista.length, anul = lista.filter(r => r.anulado).length;
-  const titulo = d.ventas ? (s.tab === 'C' ? 'Totales · contribuyentes' : 'Totales · no contribuyentes') : 'Totales del período';
-  return `<p class="sub" style="margin:0 0 4px"><b>${L.cuenta(lista.length, 'documento', 'documentos')}</b>${anul ? ` · ${L.cuenta(anul, 'anulado', 'anulados')}` : ''}${d.ventas && s.tab === 'N' ? ' · consumidores finales' : ''}</p>
-    <div class="acciones" style="margin:6px 0 10px"><button type="button" class="btn chico linea" data-act="tabla" aria-pressed="${s.tabla}">${s.tabla ? 'Ver como lista' : 'Ver tabla completa'}</button></div>
-    ${s.tabla ? tablaAncha(d.libro, lista, s.lim) : vista.map(r => filaHtml(r, d.ventas)).join('')}
-    ${resto > 0 ? `<div style="margin-top:14px"><button type="button" class="btn linea" data-act="mas">Ver más (${resto} ${L.plural(resto, 'restante', 'restantes')})</button></div>` : ''}
-    ${totalesCard(titulo, L.sumar(lista), d.ventas)}`;
+const pestanas = (app, s, d) => {
+  const otro = libroDe(app, s, d.ventas ? 'compras' : 'ventas');
+  const nv = (d.ventas ? d : otro).rs.length, nc = (d.ventas ? otro : d).rs.length;
+  return `<div class="segmento lb-libros" role="group" aria-label="Libro">
+    <button type="button" data-act="libro" data-v="ventas" aria-pressed="${d.ventas}">Libro de ventas (${nv})</button><button type="button" data-act="libro" data-v="compras" aria-pressed="${!d.ventas}">Libro de compras (${nc})</button></div>`;
+};
+function controles(s, d, encontrados) {
+  return `<label class="sr-only" for="lb-q">Buscar en el libro</label>
+    <input id="lb-q" type="search" class="lb-busca" data-in="q" data-f="lb-q" value="${esc(s.q)}" placeholder="Buscar documento, RIF o nombre" autocomplete="off">
+    <div class="chips lb-chips" role="group" aria-label="Filtrar por tipo">${L.FILTROS.map(([k, t]) => `<button type="button" class="chip" data-act="tipo" data-v="${k}" aria-pressed="${s.tipo === k}">${t}</button>`).join('')}</div>
+    ${hayFiltro(s) ? `<div class="aviso warn lb-filtrado" role="status">Los filtros solo afectan la vista en pantalla (${encontrados} de ${d.rs.length} documentos). El Libro Oficial (PDF) y el resumen del período incluyen siempre el 100 %.
+      <button type="button" class="enlace" data-act="limpiar">Limpiar filtros</button></div>` : ''}`;
+}
+function listaHtml(s, d, encontrados) {
+  if (!encontrados.length) return `<div class="card vacio">Ningún documento coincide. <button type="button" class="enlace" data-act="limpiar">Limpiar filtros</button></div>`;
+  const p = L.paginar(encontrados.length, s.pag, s.porPag), vista = encontrados.slice(p.desde - 1, p.hasta);
+  const grupos = L.secciones(d.libro, vista).filter(g => g.rs.length);
+  return `<div class="lb-cab-lista" id="lb-lista"><span>Mostrando <b class="num">${p.desde}–${p.hasta}</b> de <b class="num">${encontrados.length}</b></span><button type="button" class="enlace" data-act="tabla" aria-pressed="${s.tabla}">${s.tabla ? 'Ver como lista' : 'Ver tabla completa'}</button></div>
+    ${s.tabla ? tablaAncha(d.libro, vista) : grupos.map(g => `${g.titulo ? `<h3 class="lb-grupo">${g.k === 'c' ? 'Operaciones con contribuyentes' : 'Operaciones con no contribuyentes'} · ${g.rs.length}</h3>` : ''}${g.rs.map(r => filaHtml(r, d.ventas)).join('')}`).join('')}
+    ${encontrados.length <= L.FILAS[0] ? '' : `<div class="lb-pager">
+      <button type="button" class="btn chico linea" data-act="pag" data-d="-1" ${p.pag <= 1 ? 'disabled' : ''}>Anterior</button>
+      <label><span class="sr-only">Página</span><select data-in="pag" data-f="lb-pag" aria-label="Ir a la página">${Array.from({ length: p.paginas }, (_, i) => `<option value="${i + 1}" ${i + 1 === p.pag ? 'selected' : ''}>Página ${i + 1} de ${p.paginas}</option>`).join('')}</select></label>
+      <button type="button" class="btn chico linea" data-act="pag" data-d="1" ${p.pag >= p.paginas ? 'disabled' : ''}>Siguiente</button></div>
+    <div class="lb-filas"><span>Filas</span><div class="segmento" role="group" aria-label="Filas por página">${L.FILAS.map(x => `<button type="button" data-act="filas" data-v="${x}" aria-pressed="${s.porPag === x}">${x}</button>`).join('')}</div></div>`}`;
 }
 
 /* ---------- Bloque de impresión (solo existe mientras se imprime) ---------- */
@@ -100,7 +133,7 @@ function bloqueImpresion(app, s, d) {
 const filaD = (k, v) => `<div class="fila"><span class="k">${k}</span><span class="v">${v}</span></div>`;
 function detalleHtml(r, d) {
   const din = L.COL_MONTO[d.libro];
-  return `${r.anulado ? '<div class="aviso mal"><b>Documento anulado.</b> Se muestra tachado y no suma en los totales del libro.</div>' : ''}
+  return `${r.anulado ? '<div class="aviso mal"><b>Documento anulado.</b> Se muestra en gris, con sus montos en cero.</div>' : ''}
     <div class="hd-sec">Documento</div>
     ${filaD('N.º de operación', `<span class="num">${esc(r.n)}</span>`)}${filaD('Fecha del documento', `<span class="num">${esc(L.dmy(r.fecha))}</span>`)}
     ${filaD('Tipo de documento', `${esc(L.TIPO_NOMBRE[r.tipo] ?? r.tipo)} (${esc(r.tipo)})`)}${filaD(d.ventas ? 'N.º de documento' : 'N.º de factura o documento', `<span class="nro">${esc(r.numero) || '—'}</span>`)}
@@ -116,45 +149,78 @@ function detalleHtml(r, d) {
     ${r.enlace && r.tipo !== 'RZ' ? `<div class="acciones" style="margin-top:16px"><button type="button" class="btn sec2" data-ir="${esc(r.enlace)}">${ico('factura')} ${d.ventas ? 'Ver el documento' : 'Ver el documento recibido'}</button></div>` : ''}`;
 }
 
-/* ---------- Exportación ---------- */
+/* ---------- Pantalla ---------- */
+const arribaDeLaLista = () => globalThis.document?.getElementById('lb-lista')?.scrollIntoView({ block: 'start' });
+const irA = (app, pag) => { est(app).pag = pag; app.render(); arribaDeLaLista(); };
+function exportarXlsx(app, filtrada) {
+  const s = est(app), d = datos(app, s), p = app.store.perfil;
+  const nombre = L.nombreArchivo(d.libro, p.rif, s.periodo, 'xlsx').replace('.xlsx', `${d.ejemplo ? '-EJEMPLO' : ''}${filtrada ? '-VISTA-FILTRADA-NO-OFICIAL' : ''}.xlsx`);
+  const marca = [marcaDe(d), filtrada ? 'VISTA FILTRADA — NO OFICIAL' : ''].filter(Boolean).join(' · ');
+  descargar(nombre, X.xlsxLibro({ libro: d.libro, renglones: filtrada ? L.filtrar(d.rs, s) : d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo, marca }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  app.toast(filtrada ? 'Excel de la vista filtrada generado' : 'Excel del libro completo generado');
+}
+
 export default {
   tab: 'servicios',
-  titulo: app => (est(app).libro === 'compras' ? 'Libro de compras' : 'Libro de ventas'),
+  titulo: () => 'Libros',
+  subtitulo: app => `Compra y venta · RIF ${app.store.perfil.rif}`,
   atras: () => '#/servicios',
   html(app) {
-    const s = est(app), d = datos(app, s);
-    const subtabs = d.ventas ? [['X', 'Resumen'], ['C', 'Contribuyentes'], ['N', 'No contrib.']] : [['X', 'Resumen'], ['L', 'Compras']];
-    const lista = d.ventas ? d.rs.filter(r => (s.tab === 'C') === r.contribuyente) : d.rs;
-    return `<div class="lb-pantalla"><div class="segmento" role="group" aria-label="Libro" style="margin-bottom:12px">
-        <button type="button" data-act="libro" data-v="ventas" aria-pressed="${d.ventas}">Ventas</button><button type="button" data-act="libro" data-v="compras" aria-pressed="${!d.ventas}">Compras</button></div>
+    const s = est(app), d = datos(app, s), encontrados = L.filtrar(d.rs, s);
+    // El cierre es del período (ventas y compras juntas): su tarjeta solo se muestra si hay documentos reales en alguno de los dos.
+    const estado = app.cierres.estado(s.periodo);
+    const conReales = d.hayReales || libroDe(app, s, d.ventas ? 'compras' : 'ventas').hayReales;
+    const cierre = conReales ? estado : null;
+    const urge = cierre && (cierre.requiereSustitutiva || cierre.estado === 'TERMINADO');
+    const sinDatos = !d.rs.length;
+    return `<div class="lb-pantalla">
       <div class="lb-per"><button type="button" class="btn chico linea" data-act="mes" data-d="-1" aria-label="Mes anterior">‹</button><b>${esc(nombrePeriodo(s.periodo))}</b><button type="button" class="btn chico linea" data-act="mes" data-d="1" aria-label="Mes siguiente">›</button></div>
-      <div class="segmento" role="group" aria-label="Vista del libro" style="margin:12px 0">${subtabs.map(([k, t]) => `<button type="button" data-act="tab" data-v="${k}" aria-pressed="${s.tab === k}">${t}</button>`).join('')}</div>
-      ${s.tab === 'X' ? `${cierreHtml(app, s)}${vistaResumen(app, s, d)}${d.ventas ? '' : txt35Html(app, s)}` : vistaLista(app, s, d, lista)}
-      <div class="exportar no-imprimir"><div class="sub" style="margin:18px 0 8px">Exportar el libro</div><div class="acciones dos exp-grid">
-        <button type="button" class="btn linea" data-act="xlsx" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} Excel (.xlsx)</button><button type="button" class="btn linea" data-act="pdf" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} PDF</button>
-        <button type="button" class="btn linea" data-act="csv" ${d.rs.length ? '' : 'disabled'}>${ico('bajar')} CSV</button><button type="button" class="btn linea" data-act="imprimir" ${d.rs.length ? '' : 'disabled'}>${ico('imprimir')} Imprimir</button></div></div>
-      <p class="sub" style="margin-top:12px">Libro llevado por medios electrónicos, en orden cronológico (arts. 71 al 75). Las notas de crédito restan (−) y las de débito suman (+). Las proformas no son documentos fiscales y no entran.</p></div>
+      ${estado.estado === 'CERRADO' ? '<div class="aviso lb-cerrado" role="status"><b>Período cerrado · solo lectura</b><div>No se puede editar ni eliminar lo registrado.</div></div>' : ''}
+      ${urge ? cierreHtml(app, s) : ''}
+      ${d.ejemplo ? `<div class="aviso warn lb-ejemplo" role="status"><b>Datos de ejemplo</b><div>${d.hayReales ? 'Estás viendo un libro de demostración.' : 'Tu libro de este período no tiene documentos.'} No son documentos reales ni se envían al SENIAT.</div>${s.ejemplo ? '<button type="button" class="enlace" data-act="ejemplo">Volver a mis documentos</button>' : ''}</div>` : ''}
+      ${pestanas(app, s, d)}
+      <p class="sub lb-desc">${d.ventas ? 'Lo que emitiste, por fecha de emisión, y las retenciones que te hicieron.' : 'Lo que recibiste, por fecha del documento, y las retenciones que hiciste.'}${!d.ejemplo && s.periodo <= periodoDe(hoyIso(app)) ? ' <button type="button" class="enlace" data-act="ejemplo">Ver un ejemplo con 300 documentos</button>' : ''}</p>
+      ${sinDatos ? `<div class="card vacio">No hay documentos en ${esc(nombrePeriodo(s.periodo))}.</div>` : `${controles(s, d, encontrados.length)}${listaHtml(s, d, encontrados)}${resumenCompleto(app, s, d)}`}
+      ${s.periodo <= periodoDe(hoyIso(app)) ? `${tarjetaIva(app, s, d.ejemplo)}${d.ventas ? tarjetaIgtf(app, s) : tarjeta35(app, s)}` : ''}
+      ${cierre && !urge ? cierreHtml(app, s) : ''}
+      ${d.ventas ? '' : txt35Html(app, s)}
+      <div class="exportar no-imprimir"><h2 class="lb-titulo">Exportar el libro</h2>
+        <div class="acciones lb-exp">
+          <button type="button" class="btn" data-act="pdf" ${sinDatos ? 'disabled' : ''}>${ico('bajar')} Libro oficial (PDF)</button>
+          <button type="button" class="btn linea" data-act="xlsx" ${sinDatos ? 'disabled' : ''}>${ico('bajar')} Excel (libro completo)</button>
+          ${hayFiltro(s) && encontrados.length ? `<button type="button" class="btn linea" data-act="xlsx-vista">${ico('bajar')} Exportar vista filtrada — No oficial</button>` : ''}
+        </div>
+        <p class="sub" style="margin:8px 0">El PDF y el Excel del libro llevan el 100 % del período.</p>
+        <div class="acciones dos exp-grid"><button type="button" class="btn chico linea" data-act="csv" ${sinDatos ? 'disabled' : ''}>CSV</button><button type="button" class="btn chico linea" data-act="imprimir" ${sinDatos ? 'disabled' : ''}>${ico('imprimir')} Imprimir</button></div></div>
+      <p class="sub" style="margin-top:12px">Libro llevado por medios electrónicos, en orden cronológico (arts. 71 al 75). Las notas de crédito restan (−) y las de débito suman (+). Las proformas no son documentos fiscales y no entran.</p>
+      ${sinDatos ? '' : barraResumen(s, d)}</div>
       ${s.imprimiendo ? bloqueImpresion(app, s, d) : ''}`;
   },
+  entrada: {
+    q: (app, el) => { const s = est(app); if (s.q === el.value) return; s.q = el.value; s.pag = 1; app.render(); },
+    pag: (app, el) => { if (Number(el.value) !== est(app).pag) irA(app, Number(el.value)); },
+  },
   act: {
-    libro: (app, el) => { const s = est(app); s.libro = el.dataset.v; s.tab = s.libro === 'compras' ? 'L' : 'X'; s.lim = POR_PAGINA; s.tabla = false; app.render(); },
-    tab: (app, el) => { const s = est(app); s.tab = el.dataset.v; s.lim = POR_PAGINA; app.render(); },
-    mes: (app, el) => { const s = est(app); s.periodo = sumaMes(s.periodo, Number(el.dataset.d)); s.lim = POR_PAGINA; app.render(); },
-    mas: app => { est(app).lim += POR_PAGINA; app.render(); },
+    ...accionesLibros,
+    libro: (app, el) => { const s = est(app); s.libro = el.dataset.v; s.pag = 1; s.tabla = false; app.render(); },
+    mes: (app, el) => { const s = est(app); s.periodo = sumaMes(s.periodo, Number(el.dataset.d)); s.pag = 1; s.ejemplo = false; app.render(); },
+    tipo: (app, el) => { const s = est(app); s.tipo = el.dataset.v; s.pag = 1; app.render(); },
+    limpiar: app => { const s = est(app); s.q = ''; s.tipo = 'todos'; s.pag = 1; app.render(); },
+    pag: (app, el) => irA(app, est(app).pag + Number(el.dataset.d)),
+    filas: (app, el) => { est(app).porPag = Number(el.dataset.v); irA(app, 1); },
+    resumen: app => { const s = est(app); s.abierto = !s.abierto; app.render(); },
+    ejemplo: app => { const s = est(app); s.ejemplo = !s.ejemplo; s.pag = 1; app.render(); },
     tabla: app => { const s = est(app); s.tabla = !s.tabla; app.render(); },
     fila: (app, el) => {
       const s = est(app), d = datos(app, s), r = d.rs.find(x => x.id === el.dataset.id);
       if (r) app.hoja({ titulo: L.TIPO_NOMBRE[r.tipo] ?? 'Documento', html: () => detalleHtml(r, d) });
     },
-    xlsx: app => {
-      const s = est(app), d = datos(app, s), p = app.store.perfil;
-      descargar(L.nombreArchivo(d.libro, p.rif, s.periodo, 'xlsx'), X.xlsxLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      app.toast('Archivo Excel generado');
-    },
+    xlsx: app => exportarXlsx(app, false),
+    'xlsx-vista': app => exportarXlsx(app, true),
     pdf: app => {
       const s = est(app), d = datos(app, s), p = app.store.perfil;
-      descargar(L.nombreArchivo(d.libro, p.rif, s.periodo, 'pdf'), X.pdfLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo }), 'application/pdf');
-      app.toast('PDF generado');
+      descargar(L.nombreArchivo(d.libro, p.rif, s.periodo, 'pdf').replace('.pdf', d.ejemplo ? '-EJEMPLO.pdf' : '.pdf'), X.pdfLibro({ libro: d.libro, renglones: d.rs, titular: p.nombre, rif: p.rif, periodo: s.periodo, marca: marcaDe(d) }), 'application/pdf');
+      app.toast('PDF del libro generado');
     },
     'cerrar-mes': app => cerrarPeriodo(app, est(app).periodo),
     'sim-contingencia': app => simularContingencia(app, est(app).periodo),
@@ -201,7 +267,7 @@ function cerrarPeriodo(app, periodo) {
     html: () => `<p class="sub" style="margin:0 0 10px">Queda guardado lo que dicen los libros hoy, que es lo que declaras:</p>
       <div class="fila"><span class="k">Débito fiscal</span><span class="v num">${bs(r.debitoFiscal)}</span></div><div class="fila"><span class="k">Crédito fiscal</span><span class="v num">${bs(r.creditoFiscal)}</span></div>
       <div class="fila"><span class="k">IVA retenido por tus clientes</span><span class="v num">${bs(r.retenido)}</span></div><div class="fila total"><span class="k">A pagar</span><span class="v num">${bs(r.saldoAPagar)}</span></div>
-      <p class="sub" style="margin:10px 0 0">Si después se registra algo de ${esc(nombrePeriodo(periodo))} (una factura de contingencia), se marcará y habrá que presentar una declaración sustitutiva. Demostración: no se presenta ninguna declaración.</p>
+      <p class="sub" style="margin:10px 0 0">Si después se registra algo de ${esc(nombrePeriodo(periodo))} (una factura de contingencia), se marcará y habrá que presentar una declaración sustitutiva. Cerrar no presenta nada: la declaración se firma en la planilla 99030 (demostración).</p>
       <div class="acciones" style="margin-top:14px"><button type="button" class="btn" data-act="cerrar-ok">Cerrar el período</button><button type="button" class="btn sec2" data-act="cerrar-no">Cancelar</button></div>`,
     act: { 'cerrar-no': a => a.cerrarHoja(), 'cerrar-ok': a => { try { a.cierres.cerrar(periodo); a.cerrarHoja(); a.render(); a.toast('Período cerrado'); } catch (e) { a.toast(e.message, true); } } },
   });

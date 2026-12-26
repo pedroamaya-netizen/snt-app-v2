@@ -1,6 +1,7 @@
 /* Documentos recibidos (compras): lista con búsqueda y filtros, y detalle con el estado de la retención de IVA.
  * Estado de la pantalla: app.s.rec = { q, tipo, ret, lim }. Datos: app.compras (src/lib/compras.js). */
 import { esc, ico, bsNeg, fechaCorta, nombrePeriodo, segmentoDocs } from '../ui.js';
+import { lineasRetencionIslr } from '../lib/compras.js';
 import * as F from '../lib/fiscal.js';
 import { FILTROS_TIPO } from '../lib/compras.js';
 import { plural, cuenta, sinTildes, rifVisible, TIPO_NOMBRE, TT_NOMBRE } from '../lib/libros.js';
@@ -56,25 +57,38 @@ function desglose(d) {
 }
 function bloqueRetencion(app, d) {
   const esp = app.retenciones.puedeIva(), c = d.calc, r = d.retencion, comp = r ? app.retenciones.obtener(r.id) : null;
-  const islr = d.tipo !== 'IMP' && (c.base !== 0 || d.sinDerecho || d.exentas)
-    ? `<button type="button" class="btn sec2" data-act="crear" data-v="ISLR">${ico('plus')} Crear retención de ISLR</button>` : '';
   if (c.estadoRet === 'EMITIDA') {
     return `<div class="card"><h2>Retención de IVA emitida</h2>
       <div class="fila"><span class="k">Comprobante N.º</span><span class="v nro">${esc(r.numero)}</span></div>
       <div class="fila"><span class="k">Fecha</span><span class="v num">${fechaCorta(r.fecha)}</span></div>
       <div class="fila total"><span class="k">IVA retenido</span><span class="v num">Bs. ${F.fmt(r.monto)}</span></div>
-      <div class="acciones" style="margin-top:12px">${comp ? `<button type="button" class="btn sec2" data-ir="#/retencion/${esc(comp.id)}">${ICO_RETENCION} Ver comprobante</button>` : '<p class="sub">El comprobante ya no está guardado en este dispositivo.</p>'}${islr}</div></div>`;
+      <div class="acciones" style="margin-top:12px">${comp ? `<button type="button" class="btn sec2" data-ir="#/retencion/${esc(comp.id)}">${ICO_RETENCION} Ver comprobante</button>` : '<p class="sub">El comprobante ya no está guardado en este dispositivo.</p>'}</div></div>`;
   }
   if (c.estadoRet === 'PENDIENTE') {
     const ret75 = F.r2(Math.abs(c.ivaCausado) * 0.75);
     return `<div class="card"><h2>Retención de IVA</h2>
       ${esp ? `<div class="aviso warn"><b>Retención pendiente.</b> IVA causado Bs. ${F.fmt(Math.abs(c.ivaCausado))}${c.ivaCausado < 0 ? ' (nota de crédito: resta)' : ''}. Con el 75 % retendrías Bs. ${F.fmt(ret75)}; con el 100 %, Bs. ${F.fmt(Math.abs(c.ivaCausado))}.</div>
-        <div class="acciones"><button type="button" class="btn" data-act="crear" data-v="IVA">${ICO_RETENCION} Crear comprobante de retención</button>${islr}</div>`
+        <div class="acciones"><button type="button" class="btn" data-act="crear" data-v="IVA">${ICO_RETENCION} Crear comprobante de retención</button></div>`
         : `<div class="aviso warn"><b>Solo los contribuyentes especiales retienen IVA.</b> Tu perfil es ${esc(F.TIPOS[app.store.perfil.tipo].nombre)}; cámbialo en tu perfil para emitir este comprobante.
           <div><button type="button" class="lnk" data-ir="#/perfil">Ir a Perfil ${ico('der', 'width="16" height="16"')}</button></div></div>
-          <div class="acciones"><button type="button" class="btn" disabled>${ICO_RETENCION} Crear comprobante de retención</button>${islr}</div>`}</div>`;
+          <div class="acciones"><button type="button" class="btn" disabled>${ICO_RETENCION} Crear comprobante de retención</button></div>`}</div>`;
   }
-  return `<div class="card"><h2>Retención</h2><p class="sub" style="margin:0 0 10px">${d.tipo === 'IMP' ? 'Las importaciones no generan comprobante de retención de IVA.' : 'Este documento no tiene IVA, por lo que no hay IVA que retener.'}</p>${islr ? `<div class="acciones">${islr}</div>` : ''}</div>`;
+  return `<div class="card"><h2>Retención</h2><p class="sub" style="margin:0 0 10px">${d.tipo === 'IMP' ? 'Las importaciones no generan comprobante de retención de IVA.' : 'Este documento no tiene IVA, por lo que no hay IVA que retener.'}</p></div>`;
+}
+
+/** ISLR: acceso directo con esta factura ya cargada. Un comprobante por documento; las notas no llevan. */
+function bloqueIslr(app, d) {
+  const hecho = app.retenciones.porOrigen(d.id).find(x => x.tipo === 'ISLR');
+  if (hecho) {
+    return `<div class="card"><h2>Retención de ISLR emitida</h2>
+      <div class="fila"><span class="k">Comprobante N.º</span><span class="v nro">${esc(hecho.numero)}</span></div>
+      <div class="fila"><span class="k">Fecha</span><span class="v num">${fechaCorta(hecho.fechaEmision)}</span></div>
+      <div class="fila total"><span class="k">Impuesto retenido</span><span class="v num">Bs. ${F.fmt(hecho.totales.retenido)}</span></div>
+      <div class="acciones" style="margin-top:12px"><button type="button" class="btn sec2" data-ir="#/retencion/${esc(hecho.id)}">${ICO_RETENCION} Ver comprobante de ISLR</button></div></div>`;
+  }
+  if (d.tipo !== 'FAC' || !lineasRetencionIslr(d).length) return '';
+  return `<div class="card"><h2>Retención de ISLR</h2><p class="sub" style="margin:0 0 10px">Se abre con esta factura cargada: eliges concepto y porcentaje, ves el sustraendo y firmas.</p>
+    <div class="acciones"><button type="button" class="btn sec2" data-act="crear" data-v="ISLR">${ico('plus')} Crear retención de ISLR</button></div></div>`;
 }
 
 export const recibidoDetalle = {
@@ -103,6 +117,7 @@ export const recibidoDetalle = {
         ${d.tipo === 'NC' ? '<p class="sub">La nota de crédito resta de tus compras y de tu crédito fiscal.</p>' : d.tipo === 'ND' ? '<p class="sub">La nota de débito suma a tus compras y a tu crédito fiscal.</p>' : ''}
       </div>
       ${bloqueRetencion(app, d)}
+      ${bloqueIslr(app, d)}
       <div class="acciones" style="margin-top:12px"><button type="button" class="btn linea" data-act="libro">${ico('libro')} Ver en el libro de compras · ${esc(nombrePeriodo(d.fecha.slice(0, 7)))}</button></div>`;
   },
   act: {
@@ -114,7 +129,7 @@ export const recibidoDetalle = {
     },
     libro: (app, el, ev, [id]) => {
       const d = app.compras.obtener(id);
-      Object.assign(app.s.libro ??= {}, { libro: 'compras', tab: 'L', periodo: d.fecha.slice(0, 7), lim: 40 });
+      Object.assign(app.s.libro ??= {}, { libro: 'compras', periodo: d.fecha.slice(0, 7), q: '', tipo: 'todos', pag: 1, ejemplo: false });
       app.ir('#/libros');
     },
   },

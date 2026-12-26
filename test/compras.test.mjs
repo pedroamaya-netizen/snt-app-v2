@@ -4,6 +4,7 @@ import * as F from '../src/lib/fiscal.js';
 import * as L from '../src/lib/libros.js';
 import { crearCompras, calcularDoc, construirLibro, lineasRetencionIva, lineasRetencionIslr, semilla } from '../src/lib/compras.js';
 import { crearCierres } from '../src/lib/cierres.js';
+import { crearDeclaraciones } from '../src/lib/declaraciones.js';
 import { crearRetenciones } from '../src/lib/retenciones.js';
 import { crearAcceso } from '../src/lib/permisos.js';
 import { crearAlmacen } from '../src/lib/store.js';
@@ -16,7 +17,7 @@ function crearApp(tipo = 'ESPECIAL') {
   const store = crearAlmacen(memoria(), NOW); store.reiniciar({ conDatos: true }); store.setTipo(tipo);
   const app = { store, F, s: {}, hoy: NOW, toasts: [], toast(m, mal) { this.toasts.push([m, mal]); }, hoja(h) { this.hojaActual = h; }, refrescarHoja() {}, cerrarHoja() { this.hojaActual = null; }, ir(h) { this.destino = h; }, render() {} };
   app.acceso = crearAcceso(app, memoria());
-  app.retenciones = crearRetenciones(app, memoria()); app.compras = crearCompras(app, memoria()); app.cierres = crearCierres(app, memoria());
+  app.retenciones = crearRetenciones(app, memoria()); app.compras = crearCompras(app, memoria()); app.cierres = crearCierres(app, memoria()); app.declaraciones = crearDeclaraciones(app, memoria());
   return app;
 }
 const cuenta = (h, re) => (h.match(re) ?? []).length;
@@ -146,19 +147,20 @@ test('recibido: detalle con retención pendiente, emitida y sin IVA; crear compr
   h = recibidoDetalle.html(app, ['rc-1']); assert.ok(h.includes('Retención de IVA emitida') && h.includes('Ver comprobante'));
   h = recibidoDetalle.html(app, ['rc-2']); assert.ok(h.includes('no generan comprobante') && !h.includes('data-act="crear" data-v="IVA"'));
   h = recibidoDetalle.html(app, ['rc-5']); assert.ok(h.includes('no tiene IVA') && h.includes('data-v="ISLR"'));
-  recibidoDetalle.act.libro(app, {}, null, ['rc-3']); assert.deepEqual([app.s.libro.libro, app.s.libro.tab, app.s.libro.periodo, app.destino], ['compras', 'L', '2026-12', '#/libros']);
+  recibidoDetalle.act.libro(app, {}, null, ['rc-3']); assert.deepEqual([app.s.libro.libro, app.s.libro.periodo, app.destino], ['compras', '2026-12', '#/libros']);
   const ord = crearApp('ORDINARIO'); h = recibidoDetalle.html(ord, ['rc-3']);
   assert.ok(h.includes('Solo los contribuyentes especiales retienen IVA') && /<button type="button" class="btn" disabled>/.test(h));
   recibidoDetalle.act.crear(ord, { dataset: { v: 'IVA' } }, null, ['rc-3']); assert.ok(ord.toasts.at(-1)[1] && !ord.destino);
   assert.ok(recibidoDetalle.html(app, ['nada']).includes('No se encontró'));
 });
-test('libros: Ventas y Compras, vistas, filas tocables y hoja con todas las columnas legales', () => {
+test('libros: pestañas con conteo, filas tocables y hoja con todas las columnas legales', () => {
   const app = crearApp();
   let h = libros.html(app);
+  assert.ok(h.includes('Libro de ventas (7)') && h.includes('Libro de compras ('));
+  assert.ok(h.includes('Operaciones con contribuyentes') && h.includes('Operaciones con no contribuyentes'));
   assert.ok(h.includes('Resumen del período · art. 73') && h.includes('Reporte X') && h.includes('Por tipo de comprador'));
-  libros.act.tab(app, { dataset: { v: 'C' } }); h = libros.html(app);
-  assert.ok(h.includes('data-act="fila"') && h.includes('Factura') && h.includes('Nota de crédito') && !h.includes('<table'));
-  libros.act.tabla(app); h = libros.html(app); assert.ok(h.includes('class="libro lb-tabla"') && h.includes('scroll-x') && h.includes('N.º de operación') === false && h.includes('N.º oper.'));
+  assert.ok(h.includes('data-act="fila"') && h.includes('Factura') && h.includes('Nota de crédito') && !h.includes('<table class="libro'));
+  libros.act.tabla(app); h = libros.html(app); assert.ok(h.includes('class="libro lb-tabla"') && h.includes('scroll-x') && h.includes('N.º oper.'));
   libros.act.tabla(app); h = libros.html(app);
   const id = h.match(/data-act="fila" data-id="([^"]+)"/)[1];
   libros.act.fila(app, { dataset: { id } });
@@ -167,18 +169,55 @@ test('libros: Ventas y Compras, vistas, filas tocables y hoja con todas las colu
     'Total ventas incluyendo IVA', 'Ventas internas no gravadas', 'Ventas de exportación', 'Base imponible alícuota general 16 %', 'Débito fiscal 16 %', 'Base imponible alícuota reducida 8 %', 'Débito fiscal 8 %',
     'Base imponible alícuota general + adicional', 'Débito fiscal 15 % adicional', 'IVA retenido por el comprador']) assert.ok(hoja.includes(t), t);
   libros.act.libro(app, { dataset: { v: 'compras' } }); h = libros.html(app);
-  assert.equal(libros.titulo(app), 'Libro de compras');
-  assert.equal(app.s.libro.tab, 'L'); assert.ok(h.includes('Totales del período') && h.includes('IVA retenido'));
+  assert.ok(h.includes('Totales del período') && h.includes('IVA retenido') && h.includes('Resumen del período · art. 75'));
   libros.act.fila(app, { dataset: { id: 'rc-4' } });
   const hc = app.hojaActual.html();
   for (const t of ['Tipo de transacción', '04 · Ajuste', 'B-000045', 'Total compras incluyendo IVA', 'Base imponible importaciones', 'Crédito fiscal 15 % adicional', 'IVA retenido al vendedor', 'la nota de crédito resta', '#/recibido/rc-4']) assert.ok(hc.includes(t), t);
-  libros.act.tab(app, { dataset: { v: 'X' } }); h = libros.html(app); assert.ok(h.includes('Resumen del período · art. 75') && h.includes('Crédito fiscal'));
-  // abrir directo en compras
-  const app2 = crearApp(); app2.s.libro = { libro: 'compras' }; assert.equal(libros.titulo(app2), 'Libro de compras'); assert.ok(libros.html(app2).includes('Resumen del período · art. 75'));
-  libros.act.tab(app2, { dataset: { v: 'L' } }); assert.ok(libros.html(app2).includes('data-act="fila"'));
-  libros.act.mes(app2, { dataset: { d: '-1' } }); assert.ok(libros.html(app2).includes('Noviembre 2026'));
-  libros.act.mes(app2, { dataset: { d: '-1' } }); assert.ok(libros.html(app2).includes('No hay documentos en Octubre 2026'));
-  assert.match(libros.html(app2), /data-act="csv" disabled/);
+  libros.act.mes(app, { dataset: { d: '1' } }); h = libros.html(app);
+  assert.ok(h.includes('No hay documentos en Enero 2027') && !h.includes('Datos de ejemplo'));
+  assert.match(h, /data-act="csv" disabled/);
+});
+test('libros: un período sin documentos muestra unos 300 de ejemplo, con páginas de 20, 50 o 100', () => {
+  const app = crearApp(), filas = h => (h.match(/data-act="fila"/g) ?? []).length;
+  app.s.libro = { libro: 'ventas', periodo: '2026-10' };
+  let h = libros.html(app);
+  assert.ok(h.includes('Datos de ejemplo') && h.includes('Libro de ventas (300)') && h.includes('Libro de compras (300)'));
+  assert.equal(filas(h), 20); assert.ok(h.includes('Página 1 de 15') && h.includes('Resumen · 300 doc.'));
+  libros.act.pag(app, { dataset: { d: '1' } }); assert.ok(libros.html(app).includes('Mostrando <b class="num">21–40</b>'));
+  libros.act.filas(app, { dataset: { v: '100' } }); h = libros.html(app); assert.equal(filas(h), 100); assert.ok(h.includes('Página 1 de 3'));
+  libros.entrada.pag(app, { value: '3' }); assert.ok(libros.html(app).includes('201–300'));
+  libros.act.libro(app, { dataset: { v: 'compras' } }); assert.ok(libros.html(app).includes('Libro de compras (300)'));
+});
+test('libros: la búsqueda y los filtros no cambian el resumen del período', () => {
+  const app = crearApp(), total = h => h.match(/Resumen · \d+ doc\. · <span class="num">(.*?)<\/span><\/span>/)[1];
+  app.s.libro = { libro: 'ventas', periodo: '2026-10' };
+  const antes = total(libros.html(app));
+  libros.entrada.q(app, { value: 'avila' }); let h = libros.html(app);
+  assert.ok(h.includes('Los filtros solo afectan la vista') && h.includes('Limpiar filtros') && h.includes('Exportar vista filtrada — No oficial'));
+  assert.equal(total(h), antes);
+  libros.act.tipo(app, { dataset: { v: 'nc' } }); assert.equal(total(libros.html(app)), antes);
+  libros.entrada.q(app, { value: 'zzzz' }); h = libros.html(app); assert.ok(h.includes('Ningún documento coincide') && !h.includes('Exportar vista filtrada'));
+  libros.act.limpiar(app); h = libros.html(app); assert.ok(!h.includes('Los filtros solo afectan') && !h.includes('Exportar vista filtrada'));
+  for (const t of ['Libro oficial (PDF)', 'Excel (libro completo)', 'CSV', 'Imprimir']) assert.ok(h.includes(t), t);
+});
+test('libros: filtrar sin acentos y por RIF con o sin guiones; las anuladas van en cero', async () => {
+  const { librosEjemplo } = await import('../src/lib/libros-ejemplo.js');
+  const rs = librosEjemplo('VENTAS', '2026-10');
+  assert.equal(rs.length, 300);
+  assert.ok(L.filtrar(rs, { q: 'JOSE RODRIGUEZ' }).every(r => r.nombre === 'José Rodríguez') && L.filtrar(rs, { q: 'JOSE RODRIGUEZ' }).length > 0);
+  assert.ok(L.filtrar(rs, { q: 'J-40123456-7' }).length > 0);
+  assert.equal(L.filtrar(rs, { q: 'J-40123456-7' }).length, L.filtrar(rs, { q: 'J401234567' }).length);
+  const anul = L.filtrar(rs, { tipo: 'anul' });
+  assert.ok(anul.length > 0 && anul.every(r => r.montos.total === 0 && r.montos.iva16 === 0));
+  assert.ok(L.filtrar(rs, { tipo: 'nc' }).every(r => r.montos.total < 0));
+  assert.ok(L.filtrar(rs, { tipo: 'ret' }).every(r => r.ret && r.montos.retenido > 0));
+  assert.deepEqual(librosEjemplo('VENTAS', '2026-10'), rs, 'siempre los mismos');
+});
+test('libros: un período cerrado se ve como solo lectura', () => {
+  const app = crearApp(); app.s.libro = { libro: 'ventas', periodo: '2026-11' };
+  assert.ok(!libros.html(app).includes('solo lectura'));
+  app.cierres.cerrar('2026-11');
+  assert.ok(libros.html(app).includes('Período cerrado · solo lectura'));
 });
 test('libros: impresión solo mientras se imprime', () => {
   const app = crearApp(); est(app);
@@ -206,17 +245,44 @@ test('datos extremos: 500 renglones paginados, razón social de 80 caracteres, 1
   assert.ok(h.includes(largo) && !h.includes('<script>alert') && h.includes('&lt;script&gt;'));
   assert.ok(h.includes('1.159.999.999.999,99') || h.includes('999.999.999.999,99'), 'cifra de 12 dígitos completa');
   recibidos.entrada.q(app, { value: 'N-7' }); assert.ok(/\d+ documentos/.test(recibidos.html(app)));
-  app.s.libro = { libro: 'compras', tab: 'L', periodo: '2026-12' };
-  h = libros.html(app); assert.equal(cuenta(h, /data-act="fila"/g), 40); assert.ok(h.includes('Ver más (469 restantes)'));
-  libros.act.tabla(app); h = libros.html(app); assert.equal(cuenta(h, /<tr class="/g) >= 40, true);
+  app.s.libro = { libro: 'compras', periodo: '2026-12' };
+  h = libros.html(app); assert.equal(cuenta(h, /data-act="fila"/g), 20); assert.ok(h.includes('Mostrando <b class="num">1–20</b> de <b class="num">509</b>') && h.includes('Página 1 de 26'));
+  libros.act.tabla(app); h = libros.html(app); assert.equal(cuenta(h, /<tr class="/g) >= 20, true);
   const lb = app.compras.libro('2026-12'); assert.equal(lb.documentos, 509);
   assert.ok(lb.totales.total > 1e12 && lb.renglones.some(r => r.montos.total < 0));
   libros.act.tabla(app);
   // 0 y 1 renglón: textos distintos
   const vacia = crearApp(); vacia.compras.reiniciar({ conDatos: false });
   assert.ok(recibidos.html(vacia).includes('Aún no has recibido documentos'));
-  vacia.s.libro = { libro: 'compras', tab: 'L' }; assert.ok(libros.html(vacia).includes('No hay documentos en Diciembre 2026') && /data-act="csv" disabled/.test(libros.html(vacia)));
+  vacia.s.libro = { libro: 'compras' }; assert.ok(libros.html(vacia).includes('Datos de ejemplo') && libros.html(vacia).includes('Tu libro de este período no tiene documentos'));
   vacia.compras.agregar({ fecha: '2026-12-02', tipo: 'FAC', numero: '1', control: '1', rif: 'J-1', nombre: 'Uno', lineas: [{ alic: 16, base: 100 }] });
   const uno = libros.html(vacia); assert.ok(uno.includes('<b>1 documento</b>') && !uno.includes('1 documentos'));
   vacia.s.libro.tab = 'X'; assert.ok(libros.html(vacia).includes('<b>1 documento</b>'));
+});
+
+test('notificaciones: avisos de factura, nota de crédito, nota de débito y retención recibidas, con «Ir a la pantalla»', async () => {
+  const { crearNotificaciones } = await import('../src/lib/notificaciones.js');
+  const app = crearApp(), l = crearNotificaciones(app, null).lista();
+  const de = t => l.find(n => n.titulo === t);
+  for (const [t, ir] of [['Factura recibida', '#/recibidos'], ['Nota de crédito recibida', '#/recibidos'], ['Nota de débito recibida', '#/recibidos'], ['Retención de IVA recibida', '#/facturar']]) {
+    assert.ok(de(t), t); assert.equal(de(t).ir, ir); assert.match(de(t).texto, /^.+ · N\.º \S+ · Bs\.\s[\d.]+,\d{2}$/);
+  }
+  assert.ok(de('Retención de IVA recibida').texto.startsWith('Joyería Caracas, C.A.'));
+});
+
+test('ISLR desde un recibido: acceso directo precargado, concepto, porcentaje, sustraendo, un comprobante por documento', async () => {
+  const app = crearApp();
+  recibidoDetalle.act.crear(app, { dataset: { v: 'ISLR' } }, null, ['rc-9']);
+  const d = app.s.ret.nuevo;
+  assert.equal(app.destino, '#/retencion/nueva');
+  assert.deepEqual([d.tipo, d.paso, d.lineas[0].numeroFactura, d.lineas[0].base, d.lineas[0].origen, d.sujeto.persona], ['ISLR', 2, 'H-000031', '1.000,00', 'rc-9', 'PNR']);
+  const R = await import('../src/lib/retenciones.js');
+  const c = { ...d, fecha: '2026-12-16', agente: { nombre: 'A', rif: 'J-50123456-7', domicilio: 'Caracas' }, lineas: [{ ...d.lineas[0], concepto: '053', pct: '2' }] };
+  assert.ok(R.validar(c).p0, 'honorarios no admite 2 %');
+  assert.throws(() => app.retenciones.guardar({ ...c, lineas: [{ ...c.lineas[0], pct: '3' }] }), /sustraendo cubre la retención/);
+  const doc = app.retenciones.guardar({ ...c, lineas: [{ ...c.lineas[0], pct: '5' }], firma: { metodo: 'PIN', certificado: 'X', fecha: '2026-12-16T10:00:00-04:00' } });
+  assert.equal(doc.totales.retenido, 50); assert.equal(doc.firma.metodo, 'PIN');
+  assert.throws(() => app.retenciones.guardar({ ...c, lineas: [{ ...c.lineas[0], pct: '5' }] }), /ya tiene su comprobante/);
+  assert.ok(recibidoDetalle.html(app, ['rc-9']).includes('Retención de ISLR emitida'));
+  assert.ok(!recibidoDetalle.html(app, ['rc-4']).includes('data-v="ISLR"'), 'las notas de crédito no llevan ISLR');
 });

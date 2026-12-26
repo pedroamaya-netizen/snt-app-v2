@@ -10,12 +10,12 @@ const monto = x => L.r2(x);
 const miles = x => { const v = L.r2(x), [e, d] = Math.abs(v).toFixed(2).split('.'); return `${v < 0 ? '-' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d}`; };
 
 /** Estructura común: encabezados, secciones con renglones, subtotales, totales y resúmenes. */
-function armar({ libro, renglones, titular, rif, periodo }) {
+function armar({ libro, renglones, titular, rif, periodo, marca = '' }) {
   const ventas = libro === 'VENTAS', txt = L.TEXTO[libro], din = L.COL_MONTO[libro];
   const secs = L.secciones(libro, renglones).map(s => ({ titulo: s.titulo, rs: s.rs, total: L.sumar(s.rs) }));
   const celdasTexto = r => txt.map(c => neutro(L.valorTexto(r, c.k) + (r.anulado && c.k === 'tipo' ? ' (anulado)' : '')));
   return { ventas, libro, txt, din, secs, total: L.sumar(renglones), resumen: L.resumenDe(libro, renglones), pc: ventas ? L.porComprador(renglones) : null, celdasTexto,
-    titulo: `Libro de ${ventas ? 'Ventas' : 'Compras'} · Período ${nombreMes(periodo)}`, art: `Reglamento General de la Ley del IVA, ${ventas ? 'arts. 72 y 73' : 'arts. 74 y 75'}`, titular, rif, periodo, renglones };
+    titulo: `${marca ? `${marca} · ` : ''}Libro de ${ventas ? 'Ventas' : 'Compras'} · Período ${nombreMes(periodo)}`, art: `Reglamento General de la Ley del IVA, ${ventas ? 'arts. 72 y 73' : 'arts. 74 y 75'}`, titular, rif, periodo, renglones };
 }
 const NOTA = 'Las notas de débito suman; las notas de crédito restan (en negativo). Los documentos anulados se listan pero no suman. Las proformas no son documentos fiscales y no entran en el libro.';
 

@@ -22,6 +22,10 @@ export const TRANSACCIONES = [['01', 'Registro'], ['02', 'Complemento'], ['03', 
 export const CONCEPTOS = [['053', 'Honorarios profesionales'], ['055', 'Servicios de contratistas'], ['071', 'Fletes'], ['OTRO', 'Otro concepto del Decreto 1.808']];
 export const PERSONAS = [['PNR', 'Persona natural residente'], ['PNNR', 'Persona natural no residente'], ['PJD', 'Persona jurídica domiciliada'], ['PJND', 'Persona jurídica no domiciliada']];
 export const PCT_ISLR = [1, 2, 3, 5];
+/** Porcentajes que admite cada concepto (los mismos del servidor de demostración); «Otro» admite cualquiera. */
+export const PCT_POR_CONCEPTO = { '053': [1, 3, 5], '055': [1, 2], '071': [1, 3] };
+export const pctDe = concepto => PCT_POR_CONCEPTO[concepto] ?? PCT_ISLR;
+export const SIN_MONTO = 'Con este concepto y porcentaje el sustraendo cubre la retención: no hay nada que retener.';
 export const PCT_IVA = [75, 100];
 export const TIPOS_DOC = [['FAC', 'Factura'], ['ND', 'Nota de débito'], ['NC', 'Nota de crédito']];
 export const RIF_LETRAS = ['V', 'E', 'J', 'G', 'P'];
@@ -139,6 +143,7 @@ export function validar(c) {
     if (!(absC(x.base) > 0n)) e[`b${i}`] = 'Indica la base (mayor que 0).';
     if (!iva && !x.concepto) e[`k${i}`] = 'Elige el concepto.';
     if (!iva && !(Number(x.pct) > 0)) e[`p${i}`] = 'Elige el porcentaje.';
+    else if (!iva && x.concepto && !pctDe(x.concepto).includes(Number(x.pct))) e[`p${i}`] = 'Ese porcentaje no corresponde al concepto.';
   });
   return e;
 }
@@ -178,9 +183,13 @@ export function crearRetenciones(app, storage = globalThis.localStorage) {
       const sujeto = { rif: sj.rif ?? armarRif(sj.rifTipo, sj.rifNum), nombre: String(sj.nombre).trim().slice(0, 200), domicilio: String(sj.domicilio ?? '').trim(), persona: sj.persona ?? 'PJD' };
       const pct = tipo === 'IVA' ? (Number(c.pct) === 100 ? 100 : 75) : undefined;
       const { lineas, totales } = calcular({ tipo, pct, sujeto, lineas: c.lineas.map(l => ({ ...l })) }, CONFIG.UT_BS);
+      if (tipo === 'ISLR' && !demo) {
+        if (lineas.some(l => l.origen && lista.some(d => d.tipo === 'ISLR' && d.lineas.some(x => x.origen === l.origen)))) throw new Error('Ese documento ya tiene su comprobante de retención de ISLR.');
+        if (totales.retenido <= 0) throw new Error(SIN_MONTO);
+      }
       const doc = {
         id: `rt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tipo, numero: numeroSiguiente(tipo, fecha, lista), fechaEmision: fecha,
-        periodo: c.periodo ?? fecha.slice(0, 7), pct, agente, sujeto, lineas, totales, emitidoEn: new Date().toISOString(),
+        periodo: c.periodo ?? fecha.slice(0, 7), pct, agente, sujeto, lineas, totales, emitidoEn: new Date().toISOString(), ...(c.firma ? { firma: c.firma } : {}),
       };
       lista = [doc, ...lista];
       persistir();

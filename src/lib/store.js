@@ -177,10 +177,33 @@ export function crearAlmacen(storage = globalThis.localStorage, ahora = () => ne
       api.emitirFactura(D(cli('J-29876543-2', 'Papelería Central, C.A.', true), [it(1, 'Resma de papel carta', '2', '25,00', 'G'), it(2, 'Lapicero promocional', '1', '5,00', 'G', true)]), { fecha: dia(8), tipo: 'ORDINARIO' });
       api.emitirNotaCredito({ facturaId: f1.id, caso: 'DEVOLUCION', motivo: 'Ajuste', sel: { 1: { sel: true, cant: '2' } } }, { fecha: dia(9) });
       api.emitirNotaDebito({ facturaId: f4.id, motivo: 'INTERESES_CARGOS', sel: { 1: { sel: true, valor: '50,00' } }, confirmo: true }, { fecha: dia(10) });
+      api._retencionDeEjemplo();
+      api.igtfDeEjemplo();
+    },
+    /** Demostración: el cliente Joyería Caracas te envía el comprobante de retención (75 % del IVA) de su factura. */
+    _retencionDeEjemplo() {
+      const f = e.docs.find(d => d.tipo === 'FACTURA' && d.estado !== 'ANULADO' && d.receptor.rif === 'J-30987654-3');
+      if (!f || e.docs.some(d => d.retencionRecibida)) return false;
+      const fecha = String(f.fechaEmision).slice(0, 10);
+      const monto = F.r2(f.totales.porAlicuota.reduce((s, x) => s + x.iva + (x.adicional || 0), 0) * 0.75);
+      e.docs = e.docs.map(d => (d.id === f.id ? { ...d, retencionRecibida: { numero: `${fecha.slice(0, 4)}${fecha.slice(5, 7)}00000087`, fecha, monto } } : d));
+      return true;
+    },
+    /** Demostración: si eres contribuyente Especial, la venta que María Pérez pagó en parte en divisas lleva su IGTF (3 %),
+     *  para que el libro de ventas tenga qué declarar. Solo en datos de ejemplo y si ninguna factura tiene IGTF todavía. */
+    igtfDeEjemplo() {
+      if (!e.sembrado || e.perfil.tipo !== 'ESPECIAL' || e.docs.some(d => d.totales.igtf > 0)) return false;
+      const f = e.docs.find(d => d.tipo === 'FACTURA' && d.estado !== 'ANULADO' && d.receptor.rif === 'V-12345678-9' && d.pago?.divisaBs > 0);
+      if (!f) return false;
+      const igtf = F.r2(Math.min(f.pago.divisaBs, f.totales.totalNeto) * 0.03);
+      e.docs = e.docs.map(d => (d.id === f.id ? { ...d, emisor: { ...d.emisor, tipo: 'ESPECIAL' }, totales: { ...d.totales, igtf, totalPagar: F.r2(d.totales.totalNeto + igtf) } } : d));
+      guardar();
+      return true;
     },
   };
 
   e = leer();
   if (!e) { e = vacio(); api.reiniciar({ conDatos: true }); }
+  else if (e.sembrado) { if (api._retencionDeEjemplo()) guardar(); api.igtfDeEjemplo(); }   // datos de demostración anteriores a estos ejemplos
   return api;
 }

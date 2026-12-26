@@ -108,13 +108,32 @@ export function renglonesVentas(docs, periodo) {
       id: r.id, n: i + 1, fecha: String(r.fecha).slice(0, 10), tipo: r.tipo, numero: r.numero, control: r.control ?? '', afecta: r.afecta ?? '',
       rif: r.rif, nombre: r.nombre, contribuyente: !!r.contribuyente, anulado: !!r.anulado, tt: null,
       ret: rr ? { numero: rr.numero, fecha: rr.fecha, monto: Math.abs(Number(rr.monto) || 0) } : null,
-      montos: {
+      montos: r.anulado ? montosVacios() : {          // las anuladas conservan su lugar y van en cero
         ...montosVacios(), total: r.total, noGravadas: r.exenta, exportacion: 0, base16: r.base16, iva16: r.iva16General, base8: r.base8, iva8: r.iva8,
         baseAd: r.baseAdic, iva16Ad: r.iva16Adic, iva15Ad: r.ivaAdicional, retenido: rr ? Math.abs(Number(rr.monto) || 0) : 0, exentas: r.exenta,
       },
       enlace: `#/doc/${r.id}`,
     };
   });
+}
+
+/* ---------- Búsqueda, filtros y páginas (solo cambian lo que se ve, nunca los totales del período) ---------- */
+export const FILTROS = [['todos', 'Todos'], ['fac', 'Facturas'], ['nc', 'Notas de crédito'], ['nd', 'Notas de débito'], ['anul', 'Anuladas'], ['ret', 'Con retención']];
+export const FILAS = [20, 50, 100];
+const PASA = { todos: () => true, fac: r => r.tipo === 'FAC', nc: r => r.tipo === 'NC', nd: r => r.tipo === 'ND', anul: r => r.anulado, ret: r => !!r.ret };
+/** Sin distinguir mayúsculas ni acentos, y el RIF con o sin guiones. */
+export function filtrar(rs, { q = '', tipo = 'todos' } = {}) {
+  const busca = sinTildes(q).trim(), sinGuion = busca.replace(/[-.\s]/g, ''), pasa = PASA[tipo] ?? PASA.todos;
+  return rs.filter(r => {
+    if (!pasa(r)) return false;
+    if (!busca) return true;
+    const texto = sinTildes([r.numero, r.control, r.afecta, rifVisible(r.rif), r.nombre, r.ret?.numero].join(' · '));
+    return texto.includes(busca) || (/\d/.test(sinGuion) && texto.replace(/-/g, '').includes(sinGuion));
+  });
+}
+export function paginar(total, pag, porPag) {
+  const paginas = Math.max(1, Math.ceil(total / porPag)), p = Math.min(Math.max(1, pag || 1), paginas);
+  return { pag: p, paginas, desde: total ? (p - 1) * porPag + 1 : 0, hasta: Math.min(total, p * porPag) };
 }
 
 /* ---------- Resúmenes ---------- */

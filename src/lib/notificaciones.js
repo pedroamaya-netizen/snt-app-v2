@@ -1,4 +1,6 @@
 /* Notificaciones: se derivan del estado de la app (pagos, despachos, proformas, compras). Lo leído se guarda solo en este navegador. */
+import * as F from './fiscal.js';
+
 const CLAVE = 'snt-app.notif.v1';
 
 export function crearNotificaciones(app, storage = globalThis.localStorage) {
@@ -7,9 +9,23 @@ export function crearNotificaciones(app, storage = globalThis.localStorage) {
   const guardar = () => { try { storage?.setItem(CLAVE, JSON.stringify([...leidas])); } catch { /* sin almacenamiento */ } };
   const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
   const cuando = e => (e.dias === 0 ? 'vence hoy' : e.dias === 1 ? 'vence mañana' : e.dias > 1 ? `vence en ${e.dias} días` : e.dias === -1 ? 'venció ayer' : `venció hace ${-e.dias} días`);
+  /* Avisos de facturación (demostración): lo último que te llegó de cada tipo, tomado de Recibidos y de tus Emitidos. */
+  const RECIBIDO = [['FAC', 'Factura recibida', 'factura'], ['NC', 'Nota de crédito recibida', 'nota'], ['ND', 'Nota de débito recibida', 'nota']];
+  const aviso = (id, titulo, icono, emisor, numero, monto, ir, pantalla) => ({ id, tono: 'info', icono, titulo, texto: `${emisor} · N.º ${numero} · Bs.\u00a0${F.fmt(Math.abs(monto))}`, ir, pantalla });
+  const facturacion = () => {
+    const out = [], recibidos = app.compras?.listar?.() ?? [];
+    for (const [tipo, titulo, icono] of RECIBIDO) {
+      const d = recibidos.find(x => x.tipo === tipo);   // vienen de la más reciente a la más antigua
+      if (d) out.push(aviso(`rec-${d.id}`, titulo, icono, d.nombre, d.numero, d.calc.total, '#/recibidos', 'Recibidos'));
+    }
+    const conRet = (app.store.docs ?? []).filter(d => d.retencionRecibida).sort((a, b) => String(b.retencionRecibida.fecha).localeCompare(String(a.retencionRecibida.fecha)))[0];
+    if (conRet) out.push(aviso(`retrec-${conRet.id}`, 'Retención de IVA recibida', 'rif', conRet.receptor.nombre, conRet.retencionRecibida.numero, conRet.retencionRecibida.monto, '#/facturar', 'Emitidos'));
+    return out;
+  };
   const api = {
     lista() {
       const out = (app.push?.historial() ?? []).slice(0, 15).map(p => ({ id: p.id, tono: p.tono === 'ok' ? 'info' : p.tono, icono: p.icono ?? 'campana', titulo: p.titulo, texto: p.texto, ir: p.ir, push: true }));
+      if (app.cuenta?.pref('documentos') !== false) out.push(...facturacion());
       for (const e of app.cuenta?.pref('vencimientos') === false ? [] : (app.cartelera?.obtener().porPagar ?? [])) {
         if (e.estado === 'VENCIDA') out.push({ id: `venc-${e.id}`, tono: 'mal', icono: 'calendario', titulo: `${e.titulo} · ${cuando(e)}`, texto: 'Ponte al día cuanto antes para evitar sanciones.', ir: '#/cartelera' });
         else if (e.dias <= 15) out.push({ id: `prox-${e.id}`, tono: e.dias <= 7 ? 'aviso' : 'info', icono: 'calendario', titulo: `${e.titulo} ${cuando(e)}`, texto: `${e.detalle}. Fecha referencial.`, ir: '#/cartelera' });

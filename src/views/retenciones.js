@@ -1,6 +1,7 @@
 /* Comprobantes de retención (IVA e ISLR): lista, flujo de emisión en 4 pasos y comprobante imprimible.
  * Reglas y cálculo: src/lib/retenciones.js. Estado de la pantalla: app.s.ret = { q, filtro, lim, nuevo (borrador), pick (hoja del libro) }. */
 import { esc, ico, bsNeg, fechaCorta, nombrePeriodo } from '../ui.js';
+import { pedirFirma } from './hoja-firma.js';
 import { escanearCampo } from './escaner.js';
 import { partirRif } from '../lib/directorio.js';
 import * as F from '../lib/fiscal.js';
@@ -32,6 +33,7 @@ export function borradorDesdeDocumento(app, docId, tipo) {
   const doc = app.compras.obtener(docId), d = comenzarBorrador(app, tipo);
   if (!doc) return d;
   aplicarDocumentos(d, [doc]);
+  if (tipo === 'ISLR') d.paso = 2;   // concepto, porcentaje y sustraendo a la vista
   return d;
 }
 function aplicarDocumentos(d, docs) {
@@ -141,7 +143,7 @@ function documentoHtml(app, doc, preview = false) {
     <div class="rt-tot">${iva ? `${filaD('Total con IVA', bsNeg(t.total))}${filaD('Sin derecho a crédito', bsNeg(t.sinDerecho))}${filaD('Base imponible', bsNeg(t.base))}${filaD('IVA causado', bsNeg(t.iva))}`
       : `${filaD('Base sujeta', bsNeg(t.base))}${filaD('Retención bruta', bsNeg(t.bruto))}${filaD('Sustraendo', t.sustraendo ? `− Bs. ${F.fmt(t.sustraendo)}` : 'Bs. 0,00')}`}
       <div class="fila total"><span class="k">${iva ? `IVA retenido (${doc.pct} % del IVA causado)` : 'Impuesto retenido'}</span><span class="v num">${bsNeg(t.retenido)}</span></div></div>
-    <div class="rt-firma">Firma y sello del agente de retención</div>
+    <div class="rt-firma">${doc.firma ? `Firmado ${doc.firma.metodo === 'PIN' ? 'con PIN' : 'con rostro o huella'} el ${fechaCorta(doc.firma.fecha)} · ${esc(doc.firma.certificado)} (demostración)` : 'Firma y sello del agente de retención'}</div>
     <div class="leyenda"><b>${preview && !doc.numero ? 'Vista previa: aún no se ha emitido.' : 'COMPROBANTE DE DEMOSTRACIÓN · SIN VALIDEZ FISCAL'}</b><br>Documento generado según ${esc(T.base)}. Los criterios del prototipo están por validar con el Equipo Tributario.</div></div>`;
 }
 
@@ -208,7 +210,7 @@ function lineaIslrHtml(d, x, i, E) {
       <label class="campo"><span>N.º de factura</span><input type="text" class="${mal(E, 'n' + i).trim()}" maxlength="30" data-f="l${i}-nro" data-in="lin" data-i="${i}" data-k="numeroFactura" value="${esc(x.numeroFactura)}">${errHtml(E, 'n' + i)}</label></div>
     <label class="campo"><span>N.º de control</span><input type="text" class="${mal(E, 'c' + i).trim()}" maxlength="30" data-f="l${i}-ctl" data-in="lin" data-i="${i}" data-k="numeroControl" value="${esc(x.numeroControl)}">${errHtml(E, 'c' + i)}</label>
     <label class="campo"><span>Concepto (Decreto 1.808)</span><select class="${mal(E, 'k' + i).trim()}" data-f="l${i}-con" data-in="lin" data-i="${i}" data-k="concepto"><option value="">Elige un concepto</option>${R.CONCEPTOS.map(([v, t]) => `<option value="${v}" ${x.concepto === v ? 'selected' : ''}>${v} · ${t}</option>`).join('')}</select>${errHtml(E, 'k' + i)}</label>
-    <div class="campo"><span class="etq">Porcentaje de retención</span>${chipsPct(R.PCT_ISLR, x.pct, 'lpct', i)}${errHtml(E, 'p' + i)}</div>
+    <div class="campo"><span class="etq">Porcentaje de retención</span>${chipsPct(R.pctDe(x.concepto), x.pct, 'lpct', i)}${errHtml(E, 'p' + i)}</div>
     <label class="campo"><span>Base sujeta (Bs., servicio sin IVA)</span><input type="text" inputmode="decimal" class="num-in ${mal(E, 'b' + i).trim()}" placeholder="0,00" data-f="l${i}-base" data-in="lin" data-i="${i}" data-k="base" value="${esc(x.base)}">${errHtml(E, 'b' + i)}</label>
     <div class="rt-calc">${filaD('Retención bruta', bsNeg(c.bruto))}${filaD('Sustraendo', c.sustraendo ? `− Bs. ${F.fmt(c.sustraendo)}` : 'Bs. 0,00')}${filaD('Impuesto retenido', bsNeg(c.retenido), 'fuerte')}</div></div>`;
 }
@@ -222,12 +224,16 @@ function plazoAviso(d) {
 function paso2(app, d, E) {
   const { lineas, totales } = R.calcular({ ...d, lineas: d.lineas }, app.retenciones.ut());
   const iva = d.tipo === 'IVA';
-  return `<p class="sub" style="margin:0 0 12px">${iva ? 'Cada factura o nota que incluye el comprobante. Las notas de crédito restan.' : 'Base sujeta a retención: monto del servicio sin IVA.'}</p>
+  const persona = R.PERSONAS.find(x => x[0] === d.sujeto.persona)?.[1] ?? '';
+  const beneficiario = iva || !d.sujeto.nombre ? '' : `<div class="card rt-benef"><b>${esc(d.sujeto.nombre)}</b><span class="sub"><span class="rif">${esc(R.armarRif(d.sujeto.rifTipo, d.sujeto.rifNum))}</span> · ${esc(persona)}</span><button type="button" class="lnk" data-act="atras">Cambiar</button></div>`;
+  const cubierto = !iva && totales.retenido <= 0 && lineas.every(x => x.concepto && Number(x.pct) > 0 && x.calc.base > 0);
+  return `${beneficiario}<p class="sub" style="margin:0 0 12px">${iva ? 'Cada factura o nota que incluye el comprobante. Las notas de crédito restan.' : 'Base sujeta a retención: monto del servicio sin IVA.'}</p>
     ${lineas.map((x, i) => (iva ? lineaIvaHtml(d, x, i, E) : lineaIslrHtml(d, x, i, E))).join('')}
     ${E.lineas ? `<div class="err">${esc(E.lineas)}</div>` : ''}
     <div class="acciones" style="margin-top:4px"><button type="button" class="btn sec2" data-act="picker">${ico('libro')} Agregar del libro de compras</button>
       <button type="button" class="btn linea" data-act="agregar">${ico('plus')} Agregar otro documento</button></div>
     ${iva ? '' : `<div class="aviso">Sustraendo (solo persona natural residente al 1 % o 3 %): se calcula con la Unidad Tributaria vigente (Bs. ${F.fmt(app.retenciones.ut())}). Por validar con el Equipo Tributario.</div>`}
+    ${cubierto ? `<div class="aviso warn" role="status">${R.SIN_MONTO}</div>` : ''}
     ${plazoAviso(d)}
     <div class="fila total"><span class="k">Total retenido</span><span class="v num">${bsNeg(totales.retenido)}</span></div>`;
 }
@@ -243,14 +249,20 @@ function paso3(app, d) {
     ${plazoAviso(d)}${documentoHtml(app, vistaPrevia(app, d), true)}
     <label class="casilla card"><input type="checkbox" data-in="confirmo" ${d.confirmo ? 'checked' : ''}><span>Confirmo que los datos del comprobante son correctos</span></label>`;
 }
-function emitir(app, d) {
+function guardarComprobante(app, d, firma) {
   try {
     const v = vistaPrevia(app, d);
-    const doc = app.retenciones.guardar({ tipo: d.tipo, fecha: d.fecha, periodo: d.periodo, pct: d.pct, agente: { ...v.agente, domicilio: d.agDom.trim() }, sujeto: { ...d.sujeto, rif: v.sujeto.rif }, lineas: d.lineas });
+    const doc = app.retenciones.guardar({ tipo: d.tipo, fecha: d.fecha, periodo: d.periodo, pct: d.pct, agente: { ...v.agente, domicilio: d.agDom.trim() }, sujeto: { ...d.sujeto, rif: v.sujeto.rif }, lineas: d.lineas, firma });
     delete est(app).nuevo;
     app.toast(`Comprobante ${doc.numero} emitido`);
     app.ir(`#/retencion/${doc.id}`);
   } catch (e) { app.toast(e.message, true); }
+}
+/** El comprobante de ISLR se firma con la hoja de firma; el de IVA se emite como hasta ahora. */
+function emitir(app, d) {
+  if (d.tipo !== 'ISLR') return guardarComprobante(app, d);
+  if (vistaPrevia(app, d).totales.retenido <= 0) return app.toast(R.SIN_MONTO, true);
+  pedirFirma(app, { titulo: 'Firmar y emitir', intro: 'Para emitir el comprobante de retención de ISLR firma con tu certificado de facturación.', final: 'Comprobante emitido', alFirmar: firma => guardarComprobante(app, d, firma) });
 }
 const irArriba = () => globalThis.document?.getElementById('vista')?.scrollTo?.({ top: 0 });
 
@@ -268,7 +280,7 @@ export const retencionNueva = {
     const bloq = d.paso === 0 && bloqueado(app, d), sinConfirmar = d.paso === 3 && !d.confirmo;
     return `${progreso(d)}${cuerpo}
       <div class="cta dp-cta"><div class="dp-falta ${bloq || sinConfirmar || d.intento && Object.keys(E).length ? '' : 'ok'}" role="status">${bloq ? 'Con tu perfil actual no puedes emitir este tipo de comprobante.' : sinConfirmar ? 'Marca la confirmación para poder emitir.' : d.intento && Object.keys(E).length ? 'Revisa los campos marcados en rojo.' : d.paso < 3 ? 'Todo listo para continuar.' : 'Todo listo para emitir.'}</div>
-        <div class="dp-cta-fila"><button type="button" class="btn" data-act="sig" ${bloq || sinConfirmar ? 'disabled' : ''}>${d.paso === 3 ? 'Emitir comprobante' : 'Continuar'}</button></div></div>`;
+        <div class="dp-cta-fila"><button type="button" class="btn" data-act="sig" ${bloq || sinConfirmar ? 'disabled' : ''}>${d.paso === 3 ? (d.tipo === 'ISLR' ? 'Firmar y emitir' : 'Emitir comprobante') : 'Continuar'}</button></div></div>`;
   },
   montar(app) {
     const d = nuevo(app);
@@ -295,6 +307,7 @@ export const retencionNueva = {
       const d = nuevo(app), x = d.lineas[Number(el.dataset.i)], k = el.dataset.k;
       if (!x) return;
       x[k] = k === 'base' || k === 'sinDerecho' ? R.limpiarMonto(el.value) : ['numeroFactura', 'numeroControl', 'afecta'].includes(k) ? el.value.slice(0, 30) : el.value;
+      if (k === 'concepto' && x.pct && !R.pctDe(x.concepto).includes(Number(x.pct))) x.pct = '';
       app.render();
     },
     confirmo(app, el) { nuevo(app).confirmo = el.checked; app.render(); },

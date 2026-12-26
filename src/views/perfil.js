@@ -85,7 +85,7 @@ export default {
     'reloj-hoy': app => { localStorage.removeItem('snt-app.reloj'); app.render(); app.toast('El reloj volvió a hoy'); },
     'mi-rol': (app, el) => { app.acceso.simular(el.dataset.v, app.acceso.marcados().length ? app.acceso.marcados() : ['VER_FACTURAS', 'CREAR_FACTURAS']); app.render(); app.toast(`Tu rol: ${P.etiquetaRol(el.dataset.v)}`); },
     'cuenta-tipo': (app, el) => { app.store.setPerfil(el.dataset.v === 'natural' ? { rif: 'V-12345678-3', nombre: 'Mariana Salas' } : { rif: 'J-50123456-7', nombre: 'Comercial Demo, C.A.' }); app.render(); app.toast(el.dataset.v === 'natural' ? 'Simulando una persona natural' : 'Simulando una empresa'); },
-    tipo: (app, el) => { app.store.setTipo(el.dataset.v); app.render(); app.toast(`Simulando contribuyente ${F.TIPOS[el.dataset.v].nombre}`); },
+    tipo: (app, el) => { app.store.setTipo(el.dataset.v); app.store.igtfDeEjemplo(); app.render(); app.toast(`Simulando contribuyente ${F.TIPOS[el.dataset.v].nombre}`); },
     'reiniciar-datos': app => { app.reiniciarTodo({ conDatos: true }); app.toast('Datos de ejemplo restaurados'); app.render(); },
     'reiniciar-vacio': app => { app.reiniciarTodo({ conDatos: false }); app.toast('Demostración reiniciada: la numeración empieza en 00000001'); app.render(); },
     clave: app => hojaClave(app),
